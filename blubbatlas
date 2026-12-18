@@ -1,7 +1,7 @@
--- atlas by blub
+-- cool atlas
 -- Apply branding before the startup guard, including an already-running window.
 do
-	local titleText = "atlas by blub"
+	local titleText = "cool atlas"
 	local connections = _G.AtlasTitleConnections
 	if type(connections) == "table" then
 		for _, connection in pairs(connections) do
@@ -16,13 +16,18 @@ do
 	local function updateTitle(label)
 		if not (label:IsA("TextLabel") or label:IsA("TextButton")) then return end
 		local text = string.lower(label.Text)
-		if not string.find(text, "atlas", 1, true) or not string.find(text, "by", 1, true) then return end
+		local wantedTitle
+		if text == "atlas console" or text == "cool atlas console" then
+			wantedTitle = "cool atlas console"
+		elseif text == titleText or text == "atlas" or (string.find(text, "atlas", 1, true) and string.find(text, "by", 1, true)) then
+			wantedTitle = titleText
+		else return end
 		if label.Name ~= "Title" and not (label.Parent and label.Parent.Name == "Bar") then return end
-		label.Text = titleText
+		label.Text = wantedTitle
 		if watched[label] then return end
 		watched[label] = true
 		table.insert(connections, label:GetPropertyChangedSignal("Text"):Connect(function()
-			if label.Text ~= titleText then label.Text = titleText end
+			if label.Text ~= wantedTitle then label.Text = wantedTitle end
 		end))
 	end
 
@@ -1562,7 +1567,7 @@ function configStore:LoadProgression(legacy, migrate)
  self.lastProgressionEncoded = nil
  self.lastProgressionSnapshot = nil
  local ok, err = pcall(function() self:SaveProgression() end)
- if not ok then warn("atlas by blub: account progression could not be saved: " .. tostring(err)) end
+ if not ok then warn("cool atlas: account progression could not be saved: " .. tostring(err)) end
 end
 function configStore:NeedsSave()
  return self.lastPresetPath~="atlas/" .. state.config .. ".json"
@@ -1652,7 +1657,7 @@ local function saveConfig(cacheOnly)
 	end)
 	if not ok and os.clock()-configStore.lastError>10 then
 		configStore.lastError=os.clock()
-		warn("atlas by blub: settings could not be saved: "..tostring(err))
+		warn("cool atlas: settings could not be saved: "..tostring(err))
 	end
 	return ok
 end
@@ -2049,7 +2054,7 @@ do
 		end
 	end))
 
-	local title = "atlas by blub"
+	local title = "cool atlas"
 	local uicolor = _G.uicolor and _G.uicolor or Color3.fromRGB(41, 74, 122)
 	local isDesktop = ScreenGui.AbsoluteSize.X >= 850 and ScreenGui.AbsoluteSize.Y >= 500
 
@@ -2516,7 +2521,7 @@ do
 
 		local clone = uiParts.bar:Clone()
 		local indicator = clone.Indicator
-		clone.Title.Text = "Atlas Console"
+		clone.Title.Text = "cool atlas console"
 		clone.Parent = Frame8
 
 		clone.InputBegan:Connect(function(n)
@@ -2646,7 +2651,7 @@ do
 							threadCount += 1
 
 							threads:Add(threadCount, function()
-								discord.Send("Atlas Console", "```" .. table.concat(linesCopy, "\n") .. "```", true)
+								discord.Send("cool atlas console", "```" .. table.concat(linesCopy, "\n") .. "```", true)
 							end)
 						end
 					end
@@ -2729,7 +2734,7 @@ do
 	do
 		local clone = uiParts.bar:Clone()
 		local indicator = clone.Indicator
-		clone.Title.Text = "atlas by blub"
+		clone.Title.Text = "cool atlas"
 		clone.Parent = ImageLabel
 
 		clone.InputBegan:Connect(function(n)
@@ -5387,7 +5392,7 @@ do
 		end
 		label("Title", "Reset Settings", 12, 24).TextSize = 16
 		label("Question", "Are you sure you want to clear all settings?", 45, 42)
-		label("Description", "Resets this config and this account's progression to defaults, then reloads Atlas. Other accounts are kept.", 92, 56)
+		label("Description", "Resets this config and this account's progression to defaults, then reloads cool atlas. Other accounts are kept.", 92, 56)
 		local yes = uiParts.button:Clone()
 		yes.Name, yes.Text = "Yes", "Yes"
 		yes.Position, yes.Size = UDim2.new(0.5, -132, 1, -48), UDim2.new(0, 124, 0, 30)
@@ -5412,7 +5417,7 @@ do
 			end)
 			if not fetched then
 				busy, yes.Text = false, "Yes"
-				ui.Notify("Reset Settings", "Could not load Atlas. Your settings were not changed.")
+				ui.Notify("Reset Settings", "Could not load cool atlas. Your settings were not changed.")
 				return
 			end
 			local reset, err = pcall(function() configStore:ResetCurrent(configName) end)
@@ -5425,7 +5430,7 @@ do
 			pcall(function() threads:Cancel("Autofarm") end)
 			overlay:Destroy()
 			local loaded, loadError = pcall(reload)
-			if not loaded then warn("atlas by blub: settings reset and saved; re-execute Atlas to finish reloading: " .. tostring(loadError)) end
+			if not loaded then warn("cool atlas: settings reset and saved; re-execute cool atlas to finish reloading: " .. tostring(loadError)) end
 		end)
 	end
 
@@ -6038,7 +6043,7 @@ do
 							Url = cfg.webhook.url,
 							Headers = { ["Content-Type"] = "application/json" },
 							Body = HttpService:JSONEncode({
-								username = "Atlas BSS",
+								username = "cool atlas",
 								avatar_url = getUrl("icon.png"),
 								content = cfg.webhook.disconnectid ~= "" and "<@!" .. cfg.webhook.disconnectid .. "> " .. kickMessage or kickMessage,
 							}),
@@ -6068,7 +6073,7 @@ do
 								Url = cfg.webhook.url,
 								Headers = { ["Content-Type"] = "application/json" },
 								Body = HttpService:JSONEncode({
-									username = "Atlas BSS",
+									username = "cool atlas",
 									avatar_url = getUrl("icon.png"),
 									content = cfg.webhook.disconnectid ~= "" and "<@!" .. cfg.webhook.disconnectid .. "> " .. kickMessage or kickMessage,
 								}),
@@ -7187,7 +7192,7 @@ do
 		for first=1,math.max(1,#rows),14 do
 			local png=self:RenderRareGraph(rows,first,math.min(#rows,first+13))
 			local boundary="AtlasRareGraphBoundary"
-			local payload={username="atlas by blub",embeds={{title="RBC GRAPH - Rares Only",description="Gained vs used per active RBC hour. Observed inventory deltas; excludes treats and royal jelly.",image={url="attachment://rbc-rares.png"}}}}
+			local payload={username="cool atlas",embeds={{title="RBC GRAPH - Rares Only",description="Gained vs used per active RBC hour. Observed inventory deltas; excludes treats and royal jelly.",image={url="attachment://rbc-rares.png"}}}}
 			local body="--"..boundary.."\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n"..HttpService:JSONEncode(payload).."\r\n--"..boundary.."\r\nContent-Disposition: form-data; name=\"files[0]\"; filename=\"rbc-rares.png\"\r\nContent-Type: image/png\r\n\r\n"..png.."\r\n--"..boundary.."--\r\n"
 			httprequest({Method="POST",Url=cfg.webhook.url,Headers={["Content-Type"]="multipart/form-data; boundary="..boundary},Body=body},"Failed to send RBC rare graph:")
 		end
@@ -44104,7 +44109,7 @@ do
 			Url = cfg.webhook.url,
 			Headers = { ["Content-Type"] = "application/json" },
 			Body = HttpService:JSONEncode({
-				username = "Atlas BSS",
+				username = "cool atlas",
 				avatar_url = getUrl("icon.png"),
 				embeds = {
 					{
@@ -44197,7 +44202,7 @@ do
 			}, "Failed to get honey image:")
 		end
 
-		local message = { username = "Atlas BSS", avatar_url = getUrl("icon.png"), webhook = cfg.webhook.url }
+		local message = { username = "cool atlas", avatar_url = getUrl("icon.png"), webhook = cfg.webhook.url }
 		local embeds = {}
 		local embed = {}
 		local fields = {}
@@ -44641,13 +44646,13 @@ Content-Disposition: form-data; name="payload_json"
 			end
 
 			local message = {
-				username = "Atlas BSS",
+				username = "cool atlas",
 				avatar_url = getUrl("icon.png"),
 				webhook = cfg.webhook.graphurl,
 				embeds = {
 					{
 						author = {
-							name = (isTest and "Webhook Test" or "Atlas BSS") .. (identifyexecutor_ and " - " .. identifyexecutor_ or ""),
+							name = (isTest and "Webhook Test" or "cool atlas") .. (identifyexecutor_ and " - " .. identifyexecutor_ or ""),
 							icon_url = getUrl("icon.png"),
 						},
 						image = { url = "attachment://image.png" },
@@ -66560,7 +66565,7 @@ end
 									end
 
 									if not state.disconnect and not (not cfg.webhook.enabled or cfg.webhook.url == "") then
-										discord.Send("Atlas Progression", "Purchasing " .. nextItem .. "\nTimestamp: <t:" .. os.time() .. ":R>")
+										discord.Send("cool atlas progression", "Purchasing " .. nextItem .. "\nTimestamp: <t:" .. os.time() .. ":R>")
 									end
 
 									task.wait(0.25)
@@ -73061,8 +73066,8 @@ end
 					end
 					local text = state.hive.Display.Gui.Frame.OwnerName.Text
 
-					if not enabled or text == "Atlas" then
-						if not enabled and text == "Atlas" then
+					if not enabled or text == "cool atlas" then
+						if not enabled and (text == "cool atlas" or text == "Atlas") then
 							for _, child in ipairs(workspace.Honeycombs:GetChildren()) do
 								local value = child.Owner.Value
 								child.Display.Gui.Frame.OwnerName.Text = value and value.Name or ""
@@ -73079,14 +73084,14 @@ end
 						end
 					else
 						for _, child in ipairs(workspace.Honeycombs:GetChildren()) do
-							child.Display.Gui.Frame.OwnerName.Text = "Atlas"
+							child.Display.Gui.Frame.OwnerName.Text = "cool atlas"
 						end
 
 						for _, child in ipairs(workspace.HivePlatforms:GetChildren()) do
 							local Circle = child:FindFirstChild("Circle")
 
 							if Circle then
-								Circle.SurfaceGui.TextLabel.Text = "Atlas"
+								Circle.SurfaceGui.TextLabel.Text = "cool atlas"
 							end
 						end
 					end
@@ -73116,7 +73121,7 @@ end
 					ScreenGui.Button.Visible = n
 				end, "misc", "mobiletoggle")
 
-				Debug.AddSwitch("Show Atlas Console", function(n)
+				Debug.AddSwitch("Show cool atlas console", function(n)
 					logger.toggle(n)
 				end, "misc", "console")
 
@@ -73132,7 +73137,7 @@ end
 public server.
 Are you sure you want to enable it?]])
 					end
-				end, "misc", "autorejoin2", { Tooltip = "You need to have atlas in your\nautoexec folder" })
+				end, "misc", "autorejoin2", { Tooltip = "You need to have cool atlas in your\nautoexec folder" })
 
 				Debug.Toggle(true)
 

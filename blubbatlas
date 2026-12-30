@@ -228,6 +228,7 @@ local cfg = {
 		combofield = false,
 		comboamount = 0,
 		farmblooms = false,
+		catchlobs = false,
 		farmpetals = true,
 		farmbubbles = false,
 		farmcoconuts = true,
@@ -5710,6 +5711,7 @@ do
 		grenades = {},
 		kingbeetle = {},
 		leaves = {},
+		lobs = {},
 		marks = {},
 		meteors = {},
 		mobs = {},
@@ -5763,6 +5765,28 @@ do
 			tracked.tokens[n] = nil
 		end))
 	end
+
+	local function trackLob(instance)
+		if instance.Name == "Lobs" and (instance:IsA("BasePart") or instance:IsA("Model") or instance:IsA("Folder")) then
+			tracked.lobs[instance] = true
+		end
+		local ancestor = instance.Parent
+		while ancestor and ancestor ~= workspace do
+			if ancestor.Name == "Lobs" and instance:IsA("BasePart") then
+				tracked.lobs[instance] = true
+				break
+			end
+			ancestor = ancestor.Parent
+		end
+	end
+	for _, instance in ipairs(workspace:GetDescendants()) do trackLob(instance) end
+	connections:Add("lobs", workspace.DescendantAdded:Connect(trackLob))
+	connections:Add("lobs2", workspace.DescendantRemoving:Connect(function(instance)
+		tracked.lobs[instance] = nil
+		if instance.Name == "Lobs" then
+			for _, child in ipairs(instance:GetDescendants()) do tracked.lobs[child] = nil end
+		end
+	end))
 
 	local slotIcons = {
 		["rbxassetid://3690982763"] = "sprinkler",
@@ -52379,6 +52403,29 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				if smiley and state.smiley:Step(options,smiley) then return true end
 			end
 
+			if cfg.autofarm.catchlobs then
+				local bestLob, bestDistance
+				for lob in pairs(tracked.lobs) do
+					if lob.Parent and not touchedMarks[lob] then
+						local part = lob:IsA("BasePart") and lob or (lob:IsA("Model") and lob.PrimaryPart or nil)
+						if not part then part = lob:FindFirstChildWhichIsA("BasePart", true) end
+						if part and part.Parent and not touchedMarks[part] then
+							local point = part.Position
+							local field = getFieldAt(point)
+							local inRange = not options.range or not options.origin or (options.origin - point).Magnitude <= options.range
+							local safePath = not options.avoid or not isPathClear(point, options.avoid)
+							if inRange and safePath and (not currentField or field == currentField) then
+								local distance = distanceTo(point, true)
+								if not bestDistance or distance < bestDistance then
+									bestLob, bestDistance = part, distance
+								end
+							end
+						end
+					end
+				end
+				if bestLob then return collectObject(bestLob, nil, 4, nil, true) end
+			end
+
             local targetKind, targetObject
             -- Drain nearby pickups in this tick and immediately issue the next movement.
             for attempt = 1, 16 do
@@ -68469,8 +68516,7 @@ do
  end
 end
 
-	local anomalyState = { nextCheck = 0, nextShape = 1, lastAction = 0 }
-	local anomalyShapes = { "Sunflower Beams", "Brambles", "Bamboo Shoots" }
+	local anomalyState = { nextCheck = 0, lastAction = 0 }
 
 	local function anomalyPromptPart(prompt)
 		local parent = prompt and prompt.Parent
@@ -68478,38 +68524,6 @@ end
 		if parent:IsA("Attachment") then parent = parent.Parent end
 		if parent and parent:IsA("BasePart") then return parent end
 		return parent and parent:FindFirstChildWhichIsA("BasePart", true) or nil
-	end
-
-	local function visibleGuiButton(button)
-		if not button.Active then return false end
-		local node = button
-		while node and node ~= localPlayer.PlayerGui do
-			if node:IsA("GuiObject") and not node.Visible then return false end
-			if node:IsA("ScreenGui") and not node.Enabled then return false end
-			node = node.Parent
-		end
-		return true
-	end
-
-	local function chooseNextAnomalyShape()
-		local playerGui = localPlayer:FindFirstChild("PlayerGui")
-		if not playerGui then return false end
-		local shapeName = anomalyShapes[anomalyState.nextShape]
-		for _, item in ipairs(playerGui:GetDescendants()) do
-			if item:IsA("TextButton") and visibleGuiButton(item) then
-				local label = string.lower((item.Text or ""):gsub("%s+", " "))
-				if label:find(string.lower(shapeName), 1, true) then
-					local ok = pcall(function() item:Activate() end)
-					if ok then
-						logger.log("Auto Anomalies: selected " .. shapeName)
-						anomalyState.nextShape = anomalyState.nextShape % #anomalyShapes + 1
-						return true
-					end
-				end
-			end
-		end
-		anomalyState.nextShape = anomalyState.nextShape % #anomalyShapes + 1
-		return false
 	end
 
 	local function activateRunePrompt()
@@ -68559,15 +68573,12 @@ end
 		end
 
 		if not prompt then
-			if not promptPart and chooseNextAnomalyShape() then
-				anomalyState.nextCheck = os.clock() + 10
-			elseif promptPart then
+			if promptPart then
 				if promptDistance > 3 then goTo(promptPart.Position + Vector3.new(0, 0, 2), "Anomaly Rune") end
 				if activateRunePrompt() then
 					anomalyState.nextCheck = os.clock() + 20
 				else
-					local changed = chooseNextAnomalyShape()
-					anomalyState.nextCheck = os.clock() + (changed and 12 or 20)
+					anomalyState.nextCheck = os.clock() + 20
 				end
 			else
 				anomalyState.nextCheck = os.clock() + 20
@@ -68586,12 +68597,9 @@ end
 		end
 
 		if activateRunePrompt() then
-			local stillPrompt = prompt.Parent and prompt.Enabled
-			if stillPrompt then chooseNextAnomalyShape() end
-			anomalyState.nextCheck = os.clock() + (stillPrompt and 12 or 25)
+			anomalyState.nextCheck = os.clock() + 20
 		else
-			local changed = chooseNextAnomalyShape()
-			anomalyState.nextCheck = os.clock() + (changed and 12 or 20)
+			anomalyState.nextCheck = os.clock() + 20
 		end
 	end
 
@@ -69801,6 +69809,7 @@ do
 				farmFolder.AddSwitch("Farm Blooms", function(n)
 					watchBlooms(n)
 				end, "autofarm", "farmblooms")
+				farmFolder.AddSwitch("Catch Lobs", nil, "autofarm", "catchlobs", { Tooltip = "Walks onto the nearest object named Lobs in the active field. Starts off." })
 
 				farmFolder.AddSwitch("Farm Petals", nil, "autofarm", "farmpetals")
 				farmFolder.AddSwitch("Farm Bubbles", nil, "autofarm", "farmbubbles")
@@ -70919,9 +70928,9 @@ which bees and get all 3 targets if
 				local whitelistDropdown = nil
 				Toys.AddSwitch("Auto Toys", nil, "toys", "enabled")
 				controls["Auto Anomalies"] = anomaliesFolder.AddSwitch("Auto Anomalies", nil, "toys", "autoanomalies", {
-					Tooltip = "While Auto Farm runs, approach the nearest rune and press E when the prompt says Activate the rune. If no rune appears, cycle visible Sunflower Beams, Brambles, and Bamboo Shoots choices, then check again.",
+					Tooltip = "While Auto Farm runs, approach the nearest rune and press E only when the prompt says Activate the rune. If it cannot activate, wait and retry without changing hive or rune-shape settings.",
 				})
-				anomaliesFolder.AddLabel("Auto Farm must be running. The setting starts off.")
+				anomaliesFolder.AddLabel("Auto Farm must be running. Failed activation waits before retrying. The setting starts off.")
 
 				Toys.AddSwitch("Allow Gather Interrupt", function(n)
 					if conversionsSlider then

@@ -7672,9 +7672,22 @@ do
   self.gliderGeneration=(self.gliderGeneration or 0)+1;self.gliderPending=false
   self:ClearField()
  end
+ function walking:DirectPathClear(from,to)
+  local direction=to-from
+  if direction.Magnitude<=0.25 then return true end
+  local params=RaycastParams.new()
+  params.FilterType=Enum.RaycastFilterType.Exclude
+  params.FilterDescendantsInstances=localPlayer.Character and {localPlayer.Character} or {}
+  params.RespectCanCollide=true
+  for _,height in ipairs({-1,1.5,3}) do
+   local offset=Vector3.new(0,height,0)
+   if workspace:Raycast(from+offset,direction,params) then return false end
+  end
+  return true
+ end
  function walking:Plan(from,to)
   local ok,path=pcall(function()
-   local result=getService("PathfindingService"):CreatePath({AgentRadius=2,AgentHeight=5,AgentCanJump=true,WaypointSpacing=5})
+   local result=getService("PathfindingService"):CreatePath({AgentRadius=2.5,AgentHeight=5.5,AgentCanJump=true,WaypointSpacing=4})
    result:ComputeAsync(from,to)
    return result
   end)
@@ -7742,7 +7755,12 @@ do
   local deadline=now+limit
   local progress,progressAt=root.Position,now
   local goalDistance,goalProgressAt=math.huge,now
-  local issued,goal,route,index=-math.huge,nil,nil,1
+  local route
+  if (target-root.Position).Magnitude>18 or not self:DirectPathClear(root.Position,target) then
+   route=self:Plan(root.Position,target)
+   if not route then return false end
+  end
+  local issued,goal,index=-math.huge,nil,1
   local jumps,replans=0,0
   local function valid()
    return self.active==session and self.generation==session.generation and not state.stop and not state.routeWalking and self:Alive(root,humanoid)

@@ -54121,6 +54121,23 @@ end
 		farmStep = function(options)
             if state.tadSync and state.tadSync.field then state.tadSync:Reset() end
             state.rbcCombat.farmingTick=os.clock();state.rbcCombat.farmingOptions=options
+            local activeAnomaly=state.activeAnomaly
+            if cfg.toys.autoanomalies and activeAnomaly and not options.rbc and not options.loot and not options.ignoreflower then
+                local eventRange=activeAnomaly.kind=="Sunflower Beams" and 5 or activeAnomaly.kind=="Bamboo Shoots" and 7 or 9
+                local target=activeAnomaly.target or position
+                options.anomaly=activeAnomaly.kind;options.origin=target;options.range=eventRange
+                local eventDistance=distanceTo(target,true)
+                if activeAnomaly.kind=="Bamboo Shoots" and eventDistance<16 and os.clock()>(activeAnomaly.nextJump or 0) then
+                    state.walking:Jump(getHumanoid());activeAnomaly.nextJump=os.clock()+1.5
+                end
+                if eventDistance>eventRange*1.5 then
+                    if os.clock()-(activeAnomaly.lastMoveIssued or 0)>0.45 then
+                        getHumanoid():MoveTo(target);activeAnomaly.lastMoveIssued=os.clock()
+                    end
+                    nextMoveTime=nil
+                    return
+                end
+            end
             if state.dev then
                 local flags={};for k,v in pairs(options) do if type(v)~="table" and typeof(v)~="Instance" then table.insert(flags,tostring(k).."="..tostring(v)) end end
                 state.dev.farmFlags=table.concat(flags,", ")
@@ -68548,6 +68565,208 @@ end
 		logger.log("Auto Anomalies: waiting 2 hours" .. (reason and (" (" .. reason .. ")") or ""))
 	end
 
+	local anomalyByField = {
+		["Sunflower Field"] = "Sunflower Beams",
+		["Bamboo Field"] = "Bamboo Shoots",
+		["Rose Field"] = "Rosebud Brambles",
+	}
+	local function startAnomalyEvent(fieldName, kind, detected)
+		if not fieldName or not kind or not workspace.FlowerZones:FindFirstChild(fieldName) then return false end
+		local existing = state.activeAnomaly
+		if existing and existing.kind == kind and os.clock() < existing.endsAt then return true end
+		local duration = kind == "Sunflower Beams" and 180 or 600
+		state.activeAnomaly = {
+			fieldName = fieldName,
+			kind = kind,
+			startedAt = os.clock(),
+			endsAt = os.clock() + duration,
+			nextTargetScan = 0,
+			lastTargetSeen = os.clock(),
+			sawTarget = false,
+			target = workspace.FlowerZones[fieldName].Position,
+		}
+		logger.log("Auto Anomalies: " .. (detected and "detected " or "started ") .. kind .. " in " .. fieldName)
+		return true
+	end
+	local function beginAnomalyEvent(runePart)
+		local field = runePart and getFieldAt(runePart.Position)
+		local fieldName = field and field.Name
+		return fieldName and startAnomalyEvent(fieldName, anomalyByField[fieldName], false) or false
+	end
+
+	local function anomalyContext(instance)
+		local names = {}
+		local node = instance
+		for _ = 1, 5 do
+			if not node or node == workspace then break end
+			table.insert(names, string.lower(node.Name))
+			node = node.Parent
+		end
+		return table.concat(names, " ")
+	end
+
+	local function isWhiteColor(color)
+		return color and color.R > 0.62 and color.G > 0.62 and color.B > 0.62
+			and math.max(color.R, color.G, color.B) - math.min(color.R, color.G, color.B) < 0.32
+	end
+	local function anomalyKindFromText(text)
+		text = string.lower(tostring(text or ""))
+		if text:find("sunflower beam", 1, true) then return "Sunflower Field", "Sunflower Beams" end
+		if text:find("bamboo shoot", 1, true) then return "Bamboo Field", "Bamboo Shoots" end
+		if text:find("rosebud bramble", 1, true) or text:find("rose bramble", 1, true) then return "Rose Field", "Rosebud Brambles" end
+	end
+	local function anomalyKindForContext(text, fieldName)
+		text = string.lower(tostring(text or ""))
+		if fieldName == "Sunflower Field" and text:find("beam", 1, true) then return fieldName, "Sunflower Beams" end
+		if fieldName == "Bamboo Field" and (text:find("shoot", 1, true) or text:find("bamboo", 1, true)) then return fieldName, "Bamboo Shoots" end
+		if fieldName == "Rose Field" and (text:find("bramble", 1, true) or text:find("rosebud", 1, true)) then return fieldName, "Rosebud Brambles" end
+		return anomalyKindFromText(text)
+	end
+	local function anomalyFieldContains(field, point)
+		if not field or not point then return false end
+		local offset = point - field.Position
+		return math.abs(offset.X) <= field.Size.X * 0.5 + 6 and math.abs(offset.Z) <= field.Size.Z * 0.5 + 6
+	end
+	local function detectActiveAnomaly()
+		local now = os.clock()
+		if now < (anomalyState.nextDetect or 0) then return end
+		anomalyState.nextDetect = now + 3
+		local playerGui = localPlayer:FindFirstChild("PlayerGui")
+		if playerGui then
+			for _, item in ipairs(playerGui:GetDescendants()) do
+				if item:IsA("TextLabel") or item:IsA("TextButton") then
+					local node, visible = item, true
+					while node and node ~= playerGui do
+						if node:IsA("GuiObject") and not node.Visible then visible = false; break end
+						if node:IsA("ScreenGui") and not node.Enabled then visible = false; break end
+						node = node.Parent
+					end
+					if visible then
+						local fieldName, kind = anomalyKindFromText(item.Text)
+						if fieldName and startAnomalyEvent(fieldName, kind, true) then return end
+					end
+				end
+			end
+		end
+
+		-- Event props are normally parented to a field or an event container. Search those
+		-- small subtrees instead of repeatedly walking every instance in Workspace.
+		local roots = {}
+		for fieldName in pairs(anomalyByField) do
+			local field = workspace.FlowerZones:FindFirstChild(fieldName)
+			if field then table.insert(roots, field) end
+		end
+		for _, name in ipairs({ "Anomalies", "AnomalyEvents", "FieldEvents", "Events" }) do
+			local folder = workspace:FindFirstChild(name)
+			if folder then table.insert(roots, folder) end
+		end
+		for _, root in ipairs(roots) do
+			local list = { root }
+			for _, child in ipairs(root:GetDescendants()) do table.insert(list, child) end
+			for _, item in ipairs(list) do
+				local fieldName = anomalyByField[root.Name] and root.Name or nil
+				local detectedField, kind = anomalyKindForContext(anomalyContext(item), fieldName)
+				fieldName = detectedField or fieldName
+				if fieldName and startAnomalyEvent(fieldName, kind, true) then return end
+			end
+		end
+	end
+
+	local function anomalyTargetPosition(event)
+		local field = workspace.FlowerZones:FindFirstChild(event.fieldName)
+		if not field then return nil, false end
+		local root = getRootPart()
+		local candidates = {}
+		local function consider(point, context, white)
+			if not point or not anomalyFieldContains(field, point) then return end
+			if event.kind == "Sunflower Beams" then
+				if not white then return end
+			elseif event.kind == "Bamboo Shoots" then
+				if not context:find("shoot", 1, true) and not context:find("bamboo", 1, true) then return end
+			elseif event.kind == "Rosebud Brambles" then
+				if not context:find("bramble", 1, true) and not context:find("rosebud", 1, true) then return end
+			end
+			point = Vector3.new(point.X, root.Position.Y, point.Z)
+			table.insert(candidates, { Position = point, Distance = (root.Position - point).Magnitude })
+		end
+
+		local roots = { field }
+		for _, name in ipairs({ "Anomalies", "AnomalyEvents", "FieldEvents", "Events" }) do
+			local folder = workspace:FindFirstChild(name)
+			if folder then table.insert(roots, folder) end
+		end
+		for _, searchRoot in ipairs(roots) do
+			for _, item in ipairs(searchRoot:GetDescendants()) do
+				if not item:IsA("Beam") and not item:IsA("BasePart") then continue end
+				local approximate
+				if item:IsA("BasePart") then
+					approximate = item.Position
+				else
+					local a0, a1 = item.Attachment0, item.Attachment1
+					if not a0 or not a1 then continue end
+					approximate = (a0.WorldPosition + a1.WorldPosition) * 0.5
+				end
+				if not anomalyFieldContains(field, approximate) then continue end
+			if item:IsA("Beam") then
+				local a0, a1 = item.Attachment0, item.Attachment1
+				local context = anomalyContext(item)
+				local white = false
+				pcall(function()
+					for _, keypoint in ipairs(item.Color.Keypoints) do
+						if isWhiteColor(keypoint.Value) then white = true; break end
+					end
+				end)
+				if a0 and a1 and white and (event.kind == "Sunflower Beams" or context:find("beam", 1, true)) then
+					local from, to = a0.WorldPosition, a1.WorldPosition
+					local segment = to - from
+					local amount = segment.Magnitude > 0 and math.clamp((root.Position - from):Dot(segment) / segment:Dot(segment), 0, 1) or 0
+					consider(from + segment * amount, context, white)
+				end
+			elseif item:IsA("BasePart") then
+				local context = anomalyContext(item)
+				local white = isWhiteColor(item.Color) or context:find("white", 1, true) ~= nil
+				local relevant = (event.kind == "Sunflower Beams" and context:find("beam", 1, true))
+					or (event.kind == "Bamboo Shoots" and (context:find("shoot", 1, true) or context:find("bamboo", 1, true)))
+					or (event.kind == "Rosebud Brambles" and (context:find("bramble", 1, true) or context:find("rosebud", 1, true)))
+				local point = item.Position
+				if relevant then consider(point, context, white) end
+			end
+			end
+		end
+
+		table.sort(candidates, function(a, b) return a.Distance < b.Distance end)
+		if #candidates == 0 then return field.Position, false end
+		if event.kind == "Bamboo Shoots" then
+			if os.clock() >= (event.nextShootAt or 0) then
+				event.shootIndex = (event.shootIndex or 0) % #candidates + 1
+				event.nextShootAt = os.clock() + 5
+			end
+			return candidates[event.shootIndex or 1].Position, true
+		end
+		return candidates[1].Position, true
+	end
+
+	local function updateAnomalyEvent()
+		local event = state.activeAnomaly
+		if not cfg.toys.autoanomalies then return end
+		if not event then
+			detectActiveAnomaly()
+			event = state.activeAnomaly
+			if not event then return end
+		end
+		local now = os.clock()
+		if now >= event.endsAt or event.sawTarget and now - event.lastTargetSeen > 20 then
+			logger.log("Auto Anomalies: event ended in " .. event.fieldName)
+			state.activeAnomaly = nil
+			return
+		end
+		if now < (event.nextTargetScan or 0) then return end
+		event.nextTargetScan = now + 1.25
+		local target, found = anomalyTargetPosition(event)
+		if target then event.target = target end
+		if found then event.sawTarget = true; event.lastTargetSeen = now end
+	end
+
 	local function switchRuneOnce()
 		local playerGui = localPlayer:FindFirstChild("PlayerGui")
 		if not playerGui then return false end
@@ -68584,7 +68803,9 @@ end
 	end
 
 	local function autoAnomaliesStep()
-		if not cfg.toys.autoanomalies or state.stop or state.routeWalking then return end
+		if not cfg.toys.autoanomalies then return end
+		updateAnomalyEvent()
+		if state.stop or state.routeWalking then return end
 		local wallNow = os.time()
 		local cooldownUntil = tonumber(cfg.toys.anomalycooldownuntil) or 0
 		if cooldownUntil > wallNow then
@@ -68647,6 +68868,7 @@ end
 			local attempted, stillVisible = activateRunePrompt()
 			if not attempted then return end
 			if not stillVisible then
+				beginAnomalyEvent(promptPart)
 				startRuneCooldown("activated")
 				return
 			end
@@ -69084,7 +69306,15 @@ end
 			end
 
             local ingredientField = cfg.toys.prog and state.routeBuilder and state.routeBuilder.farmField
-            if not options.questfield and ingredientField and availableFields[ingredientField] then setField(ingredientField) end
+            local activeAnomaly=cfg.toys.autoanomalies and state.activeAnomaly
+            if activeAnomaly and os.clock()<activeAnomaly.endsAt and workspace.FlowerZones:FindFirstChild(activeAnomaly.fieldName) then
+                setField(activeAnomaly.fieldName)
+                options.anomaly=activeAnomaly.kind
+                options.origin=activeAnomaly.target or position
+                options.range=activeAnomaly.kind=="Sunflower Beams" and 5 or activeAnomaly.kind=="Bamboo Shoots" and 7 or 9
+            elseif not options.questfield and ingredientField and availableFields[ingredientField] then
+                setField(ingredientField)
+            end
             reportStatus(1, currentFieldName)
             if not (state.hiveProgression and state.hiveProgression.hiveWork) then goToField() end
 
@@ -70993,8 +71223,8 @@ which bees and get all 3 targets if
 				controls["Auto Anomalies"] = anomaliesFolder.AddSwitch("Auto Anomalies", nil, "toys", "autoanomalies", {
 					Tooltip = "While Auto Farm runs, get within 2.5 studs and press E only when the prompt says Activate the rune. Activation needs a matching hive-combo shape. If the first attempt fails, use one explicit visible rune/combo switch control, re-approach and retry once, then wait 2 hours. Successful activation also waits 2 hours.",
 				})
-				anomaliesFolder.AddLabel("Auto Farm must be running. Attempts stay within 2.5 studs. A matching hive-combo shape is required; Rune Shards are not spent. The setting starts off.")
-				anomaliesFolder.AddLabel("The wiki describes Sunflower Beams, Bamboo Shoots, and Rosebud Brambles as separate field events. This switch handles rune activation; it does not automate each event's minigame steps.")
+				anomaliesFolder.AddLabel("Auto Farm must be running. This detects active events and farms their field objective: pollen inside white Sunflower Beams, around Bamboo Shoots with periodic jumps, and near Rosebud Brambles. The setting starts off.")
+				anomaliesFolder.AddLabel("Rune activation stays within 2.5 studs and uses one visible rune/combo switch after a failed attempt. It will not spend Rune Shards or change your hive lineup.")
 
 				Toys.AddSwitch("Allow Gather Interrupt", function(n)
 					if conversionsSlider then

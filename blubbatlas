@@ -788,6 +788,7 @@ local cfg = {
 	},
 	toys = {
 		enabled = false,
+		autoanomalies = false,
 		interrupt = true,
 		intwhitelist = false,
 		conversions = 2,
@@ -68468,7 +68469,134 @@ do
  end
 end
 
+	local anomalyState = { nextCheck = 0, nextShape = 1, lastAction = 0 }
+	local anomalyShapes = { "Sunflower Beams", "Brambles", "Bamboo Shoots" }
+
+	local function anomalyPromptPart(prompt)
+		local parent = prompt and prompt.Parent
+		if not parent then return nil end
+		if parent:IsA("Attachment") then parent = parent.Parent end
+		if parent and parent:IsA("BasePart") then return parent end
+		return parent and parent:FindFirstChildWhichIsA("BasePart", true) or nil
+	end
+
+	local function visibleGuiButton(button)
+		if not button.Active then return false end
+		local node = button
+		while node and node ~= localPlayer.PlayerGui do
+			if node:IsA("GuiObject") and not node.Visible then return false end
+			if node:IsA("ScreenGui") and not node.Enabled then return false end
+			node = node.Parent
+		end
+		return true
+	end
+
+	local function chooseNextAnomalyShape()
+		local playerGui = localPlayer:FindFirstChild("PlayerGui")
+		if not playerGui then return false end
+		local shapeName = anomalyShapes[anomalyState.nextShape]
+		for _, item in ipairs(playerGui:GetDescendants()) do
+			if item:IsA("TextButton") and visibleGuiButton(item) then
+				local label = string.lower((item.Text or ""):gsub("%s+", " "))
+				if label:find(string.lower(shapeName), 1, true) then
+					local ok = pcall(function() item:Activate() end)
+					if ok then
+						logger.log("Auto Anomalies: selected " .. shapeName)
+						anomalyState.nextShape = anomalyState.nextShape % #anomalyShapes + 1
+						return true
+					end
+				end
+			end
+		end
+		anomalyState.nextShape = anomalyState.nextShape % #anomalyShapes + 1
+		return false
+	end
+
+	local function activateRunePrompt()
+		local button = gameGui.ActivateButton
+		local ok, text = pcall(function() return button.TextBox.Text end)
+		if ok and button.Position.Y.Offset >= 0 and type(text) == "string" and string.find(string.lower(text), "activate the rune", 1, true) then
+			input:pressActivateButton(true)
+			anomalyState.lastAction = os.clock()
+			return true
+		end
+		return false
+	end
+
+	local function autoAnomaliesStep()
+		if not cfg.toys.autoanomalies or state.stop or state.routeWalking or os.clock() < anomalyState.nextCheck then return end
+		anomalyState.nextCheck = os.clock() + 8
+		if activateRunePrompt() then
+			anomalyState.nextCheck = os.clock() + 20
+			return
+		end
+
+		local root = getRootPart()
+		local prompt, promptPart, promptDistance
+		for _, item in ipairs(workspace:GetDescendants()) do
+			if item:IsA("ProximityPrompt") and item.Enabled
+				and string.find(string.lower(item.ActionText or ""), "activate", 1, true)
+				and (string.find(string.lower(item.ActionText or ""), "rune", 1, true) or string.find(string.lower(item.ObjectText or ""), "rune", 1, true)) then
+				local part = anomalyPromptPart(item)
+				if part then
+					local distance = (root.Position - part.Position).Magnitude
+					if not promptDistance or distance < promptDistance then
+						prompt, promptPart, promptDistance = item, part, distance
+					end
+				end
+			end
+		end
+
+		if not promptPart then
+			for _, item in ipairs(workspace:GetDescendants()) do
+				if item:IsA("BasePart") and string.find(string.lower(item.Name), "rune", 1, true) then
+					local distance = (root.Position - item.Position).Magnitude
+					if not promptDistance or distance < promptDistance then
+						promptPart, promptDistance = item, distance
+					end
+				end
+			end
+		end
+
+		if not prompt then
+			if not promptPart and chooseNextAnomalyShape() then
+				anomalyState.nextCheck = os.clock() + 10
+			elseif promptPart then
+				if promptDistance > 3 then goTo(promptPart.Position + Vector3.new(0, 0, 2), "Anomaly Rune") end
+				if activateRunePrompt() then
+					anomalyState.nextCheck = os.clock() + 20
+				else
+					local changed = chooseNextAnomalyShape()
+					anomalyState.nextCheck = os.clock() + (changed and 12 or 20)
+				end
+			else
+				anomalyState.nextCheck = os.clock() + 20
+			end
+			return
+		end
+
+		local target = promptPart.Position + Vector3.new(0, 0, 2)
+		if promptDistance > math.max(3, prompt.MaxActivationDistance - 1) then
+			goTo(target, "Anomaly Rune")
+		end
+
+		if not prompt.Parent or not prompt.Enabled then
+			anomalyState.nextCheck = os.clock() + 10
+			return
+		end
+
+		if activateRunePrompt() then
+			local stillPrompt = prompt.Parent and prompt.Enabled
+			if stillPrompt then chooseNextAnomalyShape() end
+			anomalyState.nextCheck = os.clock() + (stillPrompt and 12 or 25)
+		else
+			local changed = chooseNextAnomalyShape()
+			anomalyState.nextCheck = os.clock() + (changed and 12 or 20)
+		end
+	end
+
 	local function v134()
+		if cfg.toys.autoanomalies then autoAnomaliesStep() end
 		if cfg.beesmas.roboparty then
 			doRoboParty()
 		end
@@ -70784,11 +70912,16 @@ which bees and get all 3 targets if
 				local Dispensers = toys.AddFolder("Dispensers")
 				local memoryMatchFolder = toys.AddFolder("Memory Match")
 				local windShrineFolder = toys.AddFolder("Wind Shrine")
+				local anomaliesFolder = toys.AddFolder("Anomalies", true)
 				local Materials = toys.AddFolder("Materials")
 				local Stickers = toys.AddFolder("Stickers")
 				local conversionsSlider = nil
 				local whitelistDropdown = nil
 				Toys.AddSwitch("Auto Toys", nil, "toys", "enabled")
+				controls["Auto Anomalies"] = anomaliesFolder.AddSwitch("Auto Anomalies", nil, "toys", "autoanomalies", {
+					Tooltip = "While Auto Farm runs, approach the nearest rune and press E when the prompt says Activate the rune. If no rune appears, cycle visible Sunflower Beams, Brambles, and Bamboo Shoots choices, then check again.",
+				})
+				anomaliesFolder.AddLabel("Auto Farm must be running. The setting starts off.")
 
 				Toys.AddSwitch("Allow Gather Interrupt", function(n)
 					if conversionsSlider then

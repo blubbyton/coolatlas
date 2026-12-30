@@ -790,6 +790,8 @@ local cfg = {
 	toys = {
 		enabled = false,
 		autoanomalies = false,
+		anomalycooldownuntil = 0,
+		anomalyswitchuntil = 0,
 		interrupt = true,
 		intwhitelist = false,
 		conversions = 2,
@@ -1608,7 +1610,8 @@ configStore.customKeys={
  autoquest={"priorities"},
  dev={"showpanel"},
  vars={"antislide"},
-	autofarm={"betterlineups","gooundersmiley","lineupbuffs"},
+	autofarm={"betterlineups","gooundersmiley","lineupbuffs","catchlobs"},
+	toys={"autoanomalies","anomalycooldownuntil","anomalyswitchuntil"},
 	planters={"optimize"},
 	rbc={"autoglitter","avoidcrowds","betterrefreshflames","closecogmowers","closecogturrets","closeenemies","closeroundsonly","cloudminround","cloudreserve","cloudstalldelay","cloudvial","cloudvialmode","cloudvialrounds","combatdistance","enemyclearance","glitterfields","glitterhivecolor","glitterrounds","glitterstall","glittertrigger","goodcogupgrades","improveddodging","lowhealthretreat","outlinebrightness","outlinehue","outlineneon","outlinethickness","petalmargin","qolpuffalerts","qolpuffhighlight","qolrares","rainbowspeed","rainbowui","retreathealth","shorthops","smartlinks","linkthreshold","dodgetoxin","mechroundpriority","prioritybees","questpreferences","roundquests","smileydetour","starsawcogmowers","starsawcogturrets","stingerreserve","trackstarsaws","trailhue","uibrightness","uihue","uioutline","viewhitboxes","viewmovementtrail"},
 	webhook={"rbcgraph"},
@@ -8225,7 +8228,7 @@ do
 		task.wait(0.4)
 		input.prepareInput()
 		input.pressKey(Enum.KeyCode.Space)
-		task.wait(0.5)
+		task.wait(1)
 		input.prepareInput()
 		input.pressKey(Enum.KeyCode.Space)
 		waitForLanding()
@@ -68516,7 +68519,7 @@ do
  end
 end
 
-	local anomalyState = { nextCheck = 0, lastAction = 0 }
+	local anomalyState = { nextCheck = 0 }
 
 	local function anomalyPromptPart(prompt)
 		local parent = prompt and prompt.Parent
@@ -68526,81 +68529,156 @@ end
 		return parent and parent:FindFirstChildWhichIsA("BasePart", true) or nil
 	end
 
-	local function activateRunePrompt()
+	local function runePromptText()
 		local button = gameGui.ActivateButton
 		local ok, text = pcall(function() return button.TextBox.Text end)
-		if ok and button.Position.Y.Offset >= 0 and type(text) == "string" and string.find(string.lower(text), "activate the rune", 1, true) then
-			input:pressActivateButton(true)
-			anomalyState.lastAction = os.clock()
-			return true
+		if not ok or button.Position.Y.Offset < 0 or type(text) ~= "string" then return nil end
+		return text
+	end
+
+	local function runePromptVisible()
+		local text = runePromptText()
+		return text and string.find(string.lower(text), "activate the rune", 1, true) ~= nil
+	end
+
+	local function startRuneCooldown(reason)
+		cfg.toys.anomalycooldownuntil = os.time() + 7200
+		cfg.toys.anomalyswitchuntil = 0
+		anomalyState.nextCheck = os.clock() + 7200
+		saveConfig()
+		logger.log("Auto Anomalies: waiting 2 hours" .. (reason and (" (" .. reason .. ")") or ""))
+	end
+
+	local function shapeInText(text)
+		local normalized = string.lower(text or "")
+		if normalized:find("sunflower beam", 1, true) then return "Sunflower Beams" end
+		if normalized:find("bramble", 1, true) then return "Brambles" end
+		if normalized:find("bamboo shoot", 1, true) then return "Bamboo Shoots" end
+		return nil
+	end
+
+	local function switchRuneShapeOnce(currentText)
+		local playerGui = localPlayer:FindFirstChild("PlayerGui")
+		if not playerGui then return false end
+		local currentShape = shapeInText(currentText)
+		for _, item in ipairs(playerGui:GetDescendants()) do
+			if item:IsA("TextButton") and item.Active then
+				local node, visible = item, true
+				while node and node ~= playerGui do
+					if node:IsA("GuiObject") and not node.Visible then visible = false; break end
+					if node:IsA("ScreenGui") and not node.Enabled then visible = false; break end
+					node = node.Parent
+				end
+				local shape = visible and shapeInText(item.Text) or nil
+				if shape and shape ~= currentShape then
+					local ok = pcall(function() item:Activate() end)
+					if ok then
+						cfg.toys.anomalyswitchuntil = os.time() + 7200
+						saveConfig()
+						logger.log("Auto Anomalies: switched rune once to " .. shape)
+						return true
+					end
+				end
+			end
 		end
 		return false
 	end
 
+	local function activateRunePrompt()
+		if not runePromptVisible() then return false, false end
+		input:pressActivateButton(true)
+		task.wait(0.5)
+		return true, runePromptVisible()
+	end
+
 	local function autoAnomaliesStep()
-		if not cfg.toys.autoanomalies or state.stop or state.routeWalking or os.clock() < anomalyState.nextCheck then return end
-		anomalyState.nextCheck = os.clock() + 8
-		if activateRunePrompt() then
-			anomalyState.nextCheck = os.clock() + 20
+		if not cfg.toys.autoanomalies or state.stop or state.routeWalking then return end
+		local wallNow = os.time()
+		local cooldownUntil = tonumber(cfg.toys.anomalycooldownuntil) or 0
+		if cooldownUntil > wallNow then
+			anomalyState.nextCheck = os.clock() + (cooldownUntil - wallNow)
 			return
+		elseif cooldownUntil ~= 0 then
+			cfg.toys.anomalycooldownuntil = 0
+			cfg.toys.anomalyswitchuntil = 0
+			saveConfig()
 		end
-
-		local root = getRootPart()
-		local prompt, promptPart, promptDistance
-		for _, item in ipairs(workspace:GetDescendants()) do
-			if item:IsA("ProximityPrompt") and item.Enabled
-				and string.find(string.lower(item.ActionText or ""), "activate", 1, true)
-				and (string.find(string.lower(item.ActionText or ""), "rune", 1, true) or string.find(string.lower(item.ObjectText or ""), "rune", 1, true)) then
-				local part = anomalyPromptPart(item)
-				if part then
-					local distance = (root.Position - part.Position).Magnitude
-					if not promptDistance or distance < promptDistance then
-						prompt, promptPart, promptDistance = item, part, distance
-					end
-				end
-			end
-		end
-
-		if not promptPart then
+		if os.clock() < anomalyState.nextCheck then return end
+		anomalyState.nextCheck = os.clock() + 20
+		local switched = (tonumber(cfg.toys.anomalyswitchuntil) or 0) > os.time()
+		for attempt = 1, 2 do
+			local root = getRootPart()
+			local prompt, promptPart, promptDistance
 			for _, item in ipairs(workspace:GetDescendants()) do
-				if item:IsA("BasePart") and string.find(string.lower(item.Name), "rune", 1, true) then
-					local distance = (root.Position - item.Position).Magnitude
-					if not promptDistance or distance < promptDistance then
-						promptPart, promptDistance = item, distance
+				if item:IsA("ProximityPrompt") and item.Enabled
+					and string.find(string.lower(item.ActionText or ""), "activate", 1, true)
+					and (string.find(string.lower(item.ActionText or ""), "rune", 1, true) or string.find(string.lower(item.ObjectText or ""), "rune", 1, true)) then
+					local part = anomalyPromptPart(item)
+					if part then
+						local distance = (root.Position - part.Position).Magnitude
+						if not promptDistance or distance < promptDistance then
+							prompt, promptPart, promptDistance = item, part, distance
+						end
 					end
 				end
 			end
-		end
 
-		if not prompt then
-			if promptPart then
-				if promptDistance > 3 then goTo(promptPart.Position + Vector3.new(0, 0, 2), "Anomaly Rune") end
-				if activateRunePrompt() then
-					anomalyState.nextCheck = os.clock() + 20
-				else
-					anomalyState.nextCheck = os.clock() + 20
+			if not promptPart then
+				for _, item in ipairs(workspace:GetDescendants()) do
+					if item:IsA("BasePart") and string.find(string.lower(item.Name), "rune", 1, true) then
+						local distance = (root.Position - item.Position).Magnitude
+						if not promptDistance or distance < promptDistance then
+							promptPart, promptDistance = item, distance
+						end
+					end
 				end
-			else
-				anomalyState.nextCheck = os.clock() + 20
 			end
-			return
-		end
 
-		local target = promptPart.Position + Vector3.new(0, 0, 2)
-		if promptDistance > math.max(3, prompt.MaxActivationDistance - 1) then
-			goTo(target, "Anomaly Rune")
-		end
+			if not promptPart or prompt and (not prompt.Parent or not prompt.Enabled) then
+				if switched then startRuneCooldown("no activatable rune after one switch") end
+				return
+			end
 
-		if not prompt.Parent or not prompt.Enabled then
-			anomalyState.nextCheck = os.clock() + 10
-			return
-		end
+			local rootPosition = root.Position
+			local away = Vector3.new(rootPosition.X - promptPart.Position.X, 0, rootPosition.Z - promptPart.Position.Z)
+			if away.Magnitude < 0.1 then away = Vector3.new(1, 0, 0) else away = away.Unit end
+			local target = Vector3.new(promptPart.Position.X, rootPosition.Y, promptPart.Position.Z) + away * 1
+			if distanceTo(promptPart.Position, true) > 2 then
+				if not state.walking:Traverse(target, true, 1) then return end
+			end
+			if distanceTo(promptPart.Position, true) > 2.5 then return end
+			if not runePromptVisible() then
+				if switched then startRuneCooldown("no activation prompt after one switch") end
+				return
+			end
 
-		if activateRunePrompt() then
-			anomalyState.nextCheck = os.clock() + 20
-		else
-			anomalyState.nextCheck = os.clock() + 20
+			local attempted, stillVisible = activateRunePrompt()
+			if not attempted then return end
+			if not stillVisible then
+				startRuneCooldown("activated")
+				return
+			end
+			if switched then
+				startRuneCooldown("could not activate after one rune switch")
+				return
+			end
+
+			local shapeText = (prompt and prompt.ObjectText or "") .. " " .. promptPart.Name
+			local ancestor = promptPart.Parent
+			for _ = 1, 4 do
+				if not ancestor or ancestor == workspace then break end
+				shapeText ..= " " .. ancestor.Name
+				ancestor = ancestor.Parent
+			end
+			if switchRuneShapeOnce(shapeText) then
+				switched = true
+				task.wait(0.75)
+			else
+				startRuneCooldown("no alternate rune was available")
+				return
+			end
 		end
+		startRuneCooldown("could not activate after one rune switch")
 	end
 
 	local function v134()
@@ -70928,9 +71006,9 @@ which bees and get all 3 targets if
 				local whitelistDropdown = nil
 				Toys.AddSwitch("Auto Toys", nil, "toys", "enabled")
 				controls["Auto Anomalies"] = anomaliesFolder.AddSwitch("Auto Anomalies", nil, "toys", "autoanomalies", {
-					Tooltip = "While Auto Farm runs, approach the nearest rune and press E only when the prompt says Activate the rune. If it cannot activate, wait and retry without changing hive or rune-shape settings.",
+					Tooltip = "While Auto Farm runs, get within 2.5 studs and press E only when the prompt says Activate the rune. On failure, try one alternate visible rune shape, then wait 2 hours. Successful activation also waits 2 hours.",
 				})
-				anomaliesFolder.AddLabel("Auto Farm must be running. Failed activation waits before retrying. The setting starts off.")
+				anomaliesFolder.AddLabel("Auto Farm must be running. Attempts stay close to the rune; activation and failed one-switch attempts wait 2 hours. The setting starts off.")
 
 				Toys.AddSwitch("Allow Gather Interrupt", function(n)
 					if conversionsSlider then

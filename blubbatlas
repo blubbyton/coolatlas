@@ -72385,6 +72385,4396 @@ more accurate dodging]],
 
 			do
 				local config = controls.config
+				local waxPredictSource = [=======[
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CoreGui = game:GetService("CoreGui")
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+local TextService = game:GetService("TextService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local t1 = {
+	BgMain = Color3.fromRGB(20, 20, 20),
+	BgPanel = Color3.fromRGB(25, 25, 25),
+	BgButtonDark = Color3.fromRGB(30, 30, 30),
+	BgButtonMedium = Color3.fromRGB(40, 40, 40),
+	BgButtonLight = Color3.fromRGB(45, 45, 45),
+	TextWhite = Color3.new(1, 1, 1),
+	TextMuted = Color3.fromRGB(150, 150, 150),
+	TextDarkMuted = Color3.new(0.6, 0.6, 0.6),
+	TextHighlight = Color3.fromRGB(210, 210, 210),
+	Success = Color3.fromRGB(40, 100, 40),
+	Danger = Color3.fromRGB(100, 40, 40),
+	Info = Color3.fromRGB(50, 100, 150),
+	FontReg = Enum.Font.Gotham,
+	FontBold = Enum.Font.GothamBold
+}
+local t2, t3, t4, t5, get_thread_identity, set_thread_identity
+local setclipboard_, v16, v18, v19, v20, t6, v22, v23, v24
+local v25, v26
+
+do
+	t2 = {
+		"Case",
+		"Storage",
+		"Hive",
+		"Trade"
+	}
+	t3 = {
+		"SoftWax",
+		"HardWax",
+		"CausticWax",
+		"SwirledWax",
+		"DebugWax"
+	}
+	t4 = {
+		SoftWax = 1,
+		HardWax = 2,
+		CausticWax = 3,
+		SwirledWax = 4,
+		DebugWax = 5
+	}
+	t5 = {
+		"Sf",
+		"Hd",
+		"Cs",
+		"Sw",
+		"Db"
+	}
+	get_thread_identity = syn and syn.get_thread_identity or getthreadidentity or getidentity or getthreadcontext or function()
+		return 7
+	end
+	set_thread_identity = syn and syn.set_thread_identity or setthreadidentity or setidentity or setthreadcontext or function()
+	end
+	setclipboard_ = setclipboard or toclipboard or set_clipboard or Clipboard and Clipboard.set
+	v16 = setclipboard_ or function()
+	end
+	v18 = function(p1, p2, p3)
+		local instance = Instance.new(p1)
+		local v34 = p2 or {}
+
+		for k, v in pairs(v34) do
+			instance[k] = v
+		end
+
+		if p3 then
+			instance.Parent = p3
+		end
+
+		return instance
+	end
+	v19 = function(p4)
+		local v37 = get_thread_identity()
+
+		set_thread_identity(2)
+
+		local ok, result = pcall(p4)
+
+		set_thread_identity(v37)
+
+		return ok, result
+	end
+	v20 = function(p5)
+		if type(p5) ~= "table" then
+			return p5
+		end
+
+		local t7 = {}
+
+		for k, v in pairs(p5) do
+			t7[k] = v20(v)
+		end
+
+		return t7
+	end
+	t6 = {}
+	v22 = function(p6, p7, p8, p9)
+		local v43 = (p6 and "H_" or "S_") .. tostring(p7) .. "_" .. tostring(p8 or "Add")
+
+		if p9 then
+			for k, v in pairs(p9) do
+				v43 ..= "_" .. tostring(k) .. "_" .. tostring(v)
+			end
+		end
+
+		return v43
+	end
+	v23 = function(p10, p11, p12)
+		local v46 = t6[p10]
+
+		if not v46 then
+			return "Unknown Stat", "Unknown"
+		end
+
+		local v47 = v46.readable:lower()
+		local v48 = v46.op == "Mul"
+
+		v48 = v48 and "x" or "+"
+
+		local v49 = v46.isPct and "%" or ""
+		local v50 = v46.isHive and "[hive bonus] "
+
+		v50 = v50 or ""
+
+		local function v51(p13)
+			if not v46.isPct then
+				return tostring(math.floor(p13 * 1000 + 0.5) / 1000)
+			end
+
+			local v52 = math.floor(p13 * 100 * 1000 + 0.5) / 1000
+
+			if not v46.isHive then
+				return tostring(math.floor(v52 + 0.5))
+			end
+
+			if v52 % 1 == 0 then
+				return tostring(math.floor(v52 + 0.5))
+			end
+
+			return string.format("%.1f", v52)
+		end
+
+		local v53 = p11 - p12
+
+		if v46.mulBee then
+			p11 -= 1
+			v53 -= 1
+		end
+
+		local v54 = v51(p11)
+		local v55 = v51(v53)
+		local v56 = v51(p12)
+
+		if v46.isPct and not v46.isHive then
+			v56 = tostring(tonumber(v54) - tonumber(v55))
+		end
+
+		local v57
+
+		if p12 > 0.0001 or p12 < -0.0001 then
+			v57 = v50 .. v48 .. v54 .. v49 .. " " .. v47 .. " (" .. v55 .. "+" .. v56 .. ")"
+		else
+			v57 = v50 .. v48 .. v54 .. v49 .. " " .. v47
+		end
+
+		return v57, v46.disp
+	end
+	v24 = function(p14)
+		local ability = string.sub(p14, 3)
+
+		return "+ " .. ability:lower(), "Ability: " .. ability
+	end
+	v25 = function(p15)
+		if p15 then
+			if type(p15) == "table" then
+				return HttpService:JSONEncode({
+					T = p15.T,
+					S = p15.S,
+					OS = p15.OS,
+					Q = p15.Q or 0,
+					RC = p15.RC or 0,
+					UC = p15.UC or 0,
+					W = p15.W or {}
+				})
+			end
+		end
+
+		return nil
+	end
+	v26 = function(p16)
+		if not p16 or p16:gsub("%s+", "") == "" then
+			return false, "Empty input"
+		end
+
+		local ok, result = pcall(function()
+			return HttpService:JSONDecode(p16)
+		end)
+
+		if not ok or type(result) ~= "table" then
+			return false, "Invalid JSON format"
+		end
+
+		if not result.T or result.S == nil and result.OS == nil then
+			return false, "Missing T (Type) or Seed (S/OS)"
+		end
+
+		if type(result.T) ~= "string" and type(result.T) ~= "number" then
+			return false, "Invalid Type field (T)"
+		end
+
+		if result.W and type(result.W) ~= "table" then
+			return false, "Invalid WaxHistory (W)"
+		end
+
+		result.Q = tonumber(result.Q) or 0
+		result.RC = tonumber(result.RC) or 0
+		result.UC = tonumber(result.UC) or 0
+		result.W = result.W or {}
+
+		return true, result
+	end
+
+
+end
+
+local BeequipFile = require(ReplicatedStorage:WaitForChild("Beequips"):WaitForChild("BeequipFile"))
+local ClientStatCache = require(ReplicatedStorage:WaitForChild("ClientStatCache"))
+local v99, n1, n2, n3, s3, n4, n5, t16, t17, u108
+local t18, u110, u111, u112, u113, u114, u115, v116, v117, v118
+local v119, v120, v121, v122, v123, v124
+
+do
+	local BeeStatMods = require(ReplicatedStorage:WaitForChild("BeeStats"):WaitForChild("BeeStatMods"))
+	local StatModifiers = require(ReplicatedStorage:WaitForChild("StatModifiers"))
+	local TradeGui = require(ReplicatedStorage.Gui.TradeGui)
+	local u128
+
+	v99 = function()
+		if u128 then
+			return u128
+		end
+
+		local v129 = get_thread_identity()
+
+		set_thread_identity(2)
+
+		local ok, result = pcall(function()
+			return {
+				BeequipTypes = require(ReplicatedStorage.Beequips.BeequipTypes),
+				RQValue = require(ReplicatedStorage.RQValue),
+				RandomPools = require(ReplicatedStorage.RandomPools),
+				WaxTypes = require(ReplicatedStorage.WaxTypes)
+			}
+		end)
+
+		set_thread_identity(v129)
+
+		if not ok then
+			error(result)
+		end
+
+		u128 = result
+
+		return result
+	end
+	n1 = 1
+	n2 = 1
+	n3 = 1
+	s3 = "CausticWax"
+	n4 = 1
+	n5 = 1
+	t16 = {}
+	t17 = {}
+	u108 = false
+	t18 = {}
+	u110 = nil
+	u111 = false
+	u112 = false
+	u113 = false
+	u114 = false
+	u115 = nil
+	v116 = function()
+		local v132 = t2[n1]
+
+		if v132 == "Case" then
+			return 15
+		end
+
+		if v132 == "Storage" then
+			return 100
+		end
+
+		if v132 == "Trade" then
+			return 30
+		end
+
+		return 50
+	end
+
+	local t19 = {}
+
+	local function v134()
+		return debug.getupvalue(TradeGui.GetOffers, 1)
+	end
+
+	v117 = function(p21, p22)
+		local Get = ClientStatCache.Get and ClientStatCache.Get() or ClientStatCache.Profile
+
+		Get = Get or ClientStatCache
+
+		if p21 == "Case" then
+			local Case = Get.Beequips and Get.Beequips.Case and Get.Beequips.Case[p22]
+
+			if not Case then
+				return nil
+			end
+
+			if not Case.BX and not Case.BY then
+				return Case.File
+			end
+
+			local v137 = Get.Honeycomb["x" .. Case.BX]["y" .. Case.BY]
+
+			return v137 and v137.Equips and v137.Equips[1]
+		end
+
+		if p21 == "Storage" then
+			return Get.Beequips and Get.Beequips.Storage and Get.Beequips.Storage[p22]
+		end
+
+		if p21 == "Hive" then
+			local v138 = math.floor((p22 - 1) / 5) + 1
+			local v139 = Get.Honeycomb["x" .. (p22 - 1) % 5 + 1]
+			local v140 = v139 and v139["y" .. v138]
+			local Equips = v140 and v140.Equips
+
+			return Equips and v140.Equips[1]
+		end
+
+		if p21 ~= "Trade" then
+			return nil
+		end
+
+		local ok, result = pcall(v134)
+
+		if not ok or type(result) ~= "table" or type(result.Offers) ~= "table" or result.OtherUserId == nil then
+			return t19[p22]
+		end
+
+		local File
+		local v145 = result.Offers[tostring(result.OtherUserId)]
+
+		if v145 and v145[p22] then
+			if v145[p22].Pack.Category == "Beequip" then
+				File = v145[p22].Pack.File
+			end
+		end
+
+		t19[p22] = File
+
+		return File
+	end
+	v118 = function()
+		local ok, result = pcall(v117, t2[n2], n3)
+
+		if ok and type(result) == "table" then
+			return result
+		end
+
+		return nil
+	end
+	v119 = function(p23)
+		if type(p23) ~= "table" then
+			return "nil"
+		end
+
+		local t20 = {
+			tostring(p23.T),
+			tostring(p23.S),
+			tostring(p23.OS),
+			tostring(p23.Q),
+			tostring(p23.RC),
+			tostring(p23.UC)
+		}
+
+		if p23.W then
+			for _, v in ipairs(p23.W) do
+				t20[#t20 + 1] = tostring(v[1]) .. ":" .. tostring(v[2]) .. ":" .. tostring(v[3])
+			end
+		end
+
+		return table.concat(t20, "|")
+	end
+
+	local function v151(p24)
+		local ok, result = pcall(function()
+			return BeeStatMods.GetType(p24).Op == "Mul"
+		end)
+		local v154 = ok and result == true
+
+		return v154
+	end
+
+	v120 = function(p25, p26)
+		local HiveBonusStat = p26 and p25.HiveBonusStat
+
+		HiveBonusStat = HiveBonusStat or p25.BeeStat
+
+		local Op = p25.Op or "Add"
+		local v157, v158 = v19(function()
+			if p26 then
+				return StatModifiers.Description({
+					Type = HiveBonusStat,
+					Value = 1,
+					Params = p25.Params,
+					Op = Op
+				})
+			end
+
+			return BeeStatMods.GetType(HiveBonusStat).Desc({
+				Stat = HiveBonusStat,
+				Value = 1,
+				Params = p25.Params,
+				Op = Op
+			})
+		end)
+		local v159 = HiveBonusStat
+		local v160 = false
+
+		if v157 and v158 then
+			v160 = string.find(v158, "%%") ~= nil
+			v159 = string.match(string.gsub(string.gsub(string.gsub(v158, "%[Hive Bonus%]%s*", ""), "^[%+xX%-]?%s*%d*%.?%d*[%+xX%-%%]?%s*", ""), "%s*%([%d%+%-%.]+%)$", ""), "^%s*(.-)%s*$")
+		end
+
+		local v161 = v22(p26, HiveBonusStat, Op, p25.Params)
+		local v162 = (v160 and "% " or "") .. v159 .. (Op == "Mul" and " (x)" or " (+)")
+
+		if p26 then
+			v162 = "[HIVE] " .. v162
+		end
+
+		if not t6[v161] then
+			t6[v161] = {
+				isHive = p26,
+				op = Op,
+				mulBee = not p26 and v151(HiveBonusStat),
+				readable = v159,
+				isPct = v160,
+				disp = v162
+			}
+		end
+
+		return v161, v162
+	end
+	v121 = function(p27, p28, p29)
+		local t21 = {
+			Stats = {},
+			Abilities = {},
+			HiveBonuses = {}
+		}
+
+		v19(function()
+			local t22 = {}
+
+			for k, v in pairs(p27) do
+				t22[k] = v
+			end
+
+			local w = {}
+
+			if t22.W then
+				for _, v in ipairs(t22.W) do
+					table.insert(w, v)
+				end
+			end
+
+			if p28 ~= "None" then
+				if #w >= 5 then
+					t22.RC = t22.UC or 0
+					t22.S = t22.OS or t22.S
+					w = {}
+				end
+
+				table.insert(w, {
+					t4[p28],
+					true,
+					p29
+				})
+			end
+
+			t22.W = w
+
+			local v170 = BeequipFile.FromData(t22)
+
+			if not v170 then
+				return
+			end
+
+			local v171, v172, v173 = v170:GenerateModifiers()
+
+			if v171 then
+				for _, v in ipairs(v171) do
+					local v176 = BeeStatMods.GetType(v.Stat)
+
+					if v176 and v176.Desc then
+						table.insert(t21.Stats, "- " .. v176.Desc(v))
+					end
+				end
+			end
+
+			if v172 then
+				for _, v in ipairs(v172) do
+					table.insert(t21.HiveBonuses, "- [Hive Bonus] " .. StatModifiers.Description(v))
+				end
+			end
+
+			if v173 then
+				for _, v in ipairs(v173) do
+					table.insert(t21.Abilities, "- Ability: " .. v[1] .. (v[2] and " (from Wax)" or ""))
+				end
+			end
+		end)
+
+		return t21
+	end
+	v122 = function(p30)
+		local S = p30.S or p30.OS
+		local RC = p30.RC or 0
+		local W = p30.W
+		local T = p30.T
+		local Q = p30.Q
+		local v186 = v99()
+		local BeequipTypes = v186.BeequipTypes
+		local RQValue = v186.RQValue
+		local RandomPools = v186.RandomPools
+		local WaxTypes = v186.WaxTypes
+		local Types = BeequipTypes.Types and BeequipTypes.Types[T] or BeequipTypes.Get and BeequipTypes.Get(T) or BeequipTypes[T]
+
+		if not Types then
+			return nil
+		end
+
+		local n6 = 0
+		local v193 = Random.new(S)
+
+		local function v194()
+			n6 += 1
+
+			return v193:NextNumber()
+		end
+
+		local OldRNG = Types.OldRNG
+
+		local function v196(p31, p32, p33)
+			if type(p31) == "number" then
+				return p31
+			end
+
+			if not p31 then
+				return nil
+			end
+
+			if p33 and RQValue.OldResolve then
+				return RQValue.OldResolve(p31, p32, v194)
+			end
+
+			return RQValue.Resolve(p31, p32, v194)
+		end
+
+		if Types.Modifiers then
+			for _, modifier in ipairs(Types.Modifiers) do
+				v196(modifier, Q, OldRNG)
+			end
+		end
+
+		if Types.HiveBonuses then
+			for _, hiveBonuse in ipairs(Types.HiveBonuses) do
+				v196(hiveBonuse, Q, OldRNG)
+			end
+		end
+
+		for i = 1, RC do
+			v194()
+		end
+
+		if Types.Abilities then
+			for _, ability in ipairs(Types.Abilities) do
+				if ability.NamePool then
+					RandomPools.SelectFromOrderedList(ability.NamePool, v194)
+				end
+			end
+		end
+
+		local t23 = {}
+		local t24 = {}
+		local t25 = {}
+		local t26 = {}
+
+		if Types.Upgrades then
+			for _, upgrade in ipairs(Types.Upgrades) do
+				local v210 = tostring(upgrade)
+				local v211 = v196(upgrade.Chance, Q, OldRNG) or 0
+
+				if not upgrade.CausticOnly then
+					table.insert(t23, {
+						v210,
+						v211
+					})
+				end
+
+				table.insert(t24, {
+					v210,
+					v211
+				})
+				t25[v210] = upgrade
+				t26[v210] = 0
+			end
+		end
+
+		local v212 = n6
+
+		local function v213(p34)
+			local v214 = (p34 == "Caustic" or p34 == "Debug") and t24
+
+			v214 = v214 or t23
+
+			local v215 = RandomPools.SelectFromOrderedList(v214, v194)
+
+			if not v215 then
+				return
+			end
+
+			local v216 = t25[v215]
+
+			if v216.Value ~= nil then
+				v196(v216.Value, Q, OldRNG)
+			end
+
+			t26[v215] += 1
+
+			if v216.Max and v216.Max <= t26[v215] then
+				local function v217(p35)
+					for i = #p35, 1, -1 do
+						if p35[i][1] == v215 then
+							table.remove(p35, i)
+						end
+					end
+				end
+
+				v217(t23)
+				v217(t24)
+			end
+		end
+
+		for _, v in ipairs(W) do
+			if v[2] then
+				if v[3] and v[3] > 0 then
+					for i = 1, v[3] do
+						v194()
+					end
+				end
+
+				local v222 = WaxTypes.TypeByID[v[1]]
+				local Name = v222 and v222.Name or "Soft"
+				local n7 = 1
+				local Upgrades = v222 and v222.Upgrades or 0
+
+				for i = n7, Upgrades do
+					v213(Name)
+				end
+			end
+		end
+
+		return n6 - v212
+	end
+
+	local function v227(p36, p37)
+		local v228 = false
+
+		for i = 1, #p36 do
+			if p36[i][1] == p37 then
+				v228 = true
+
+				break
+			end
+		end
+
+		if not v228 then
+			return p36
+		end
+
+		local t27 = {}
+
+		for i = 1, #p36 do
+			if p36[i][1] ~= p37 then
+				t27[#t27 + 1] = p36[i]
+			end
+		end
+
+		return t27
+	end
+
+	v123 = function(p38, p39, p40, p41, p42)
+		local v232 = #p39
+		local v233 = 32 ^ v232
+		local t28 = {}
+		local t29 = {}
+		local n8 = 0
+		local v237 = get_thread_identity()
+
+		set_thread_identity(2)
+
+		local ok, result = pcall(function()
+			local v240 = v99()
+			local RQValue = v240.RQValue
+			local RandomPools = v240.RandomPools
+			local WaxTypes = v240.WaxTypes
+			local BeequipTypes = v240.BeequipTypes
+			local Get = BeequipTypes.Types[p38.T] or BeequipTypes.Get and BeequipTypes.Get(p38.T) or BeequipTypes[p38.T]
+			local S = p38.S or p38.OS
+			local Q = p38.Q or 0
+			local RC = p38.RC or 0
+			local W = p38.W or {}
+			local OldRNG = Get.OldRNG
+			local t30 = {}
+			local v252 = #p40 > 0
+
+			for _, v in ipairs(p40) do
+				t30[v.key] = true
+			end
+
+			local clone
+
+			local function v256()
+				return clone:NextNumber()
+			end
+
+			local v257 = Random.new(S)
+
+			clone = v257
+
+			local t31 = {}
+			local t32 = {}
+			local t33 = {}
+			local t34 = {}
+			local t35 = {}
+
+			local function v263(p43)
+				local v264 = t31[p43]
+
+				if not v264 then
+					v264 = #t32 + 1
+					t31[p43] = v264
+					t32[v264] = p43
+					t33[v264] = 0
+				end
+
+				return v264
+			end
+
+			local t36 = {}
+
+			if Get.Modifiers then
+				for _, modifier in ipairs(Get.Modifiers) do
+					local v268 = RQValue.Resolve(modifier, Q, v256, OldRNG)
+
+					if v268 then
+						local v269 = v263(v22(false, modifier.Stat, modifier.Op, modifier.Params))
+
+						t33[v269] += v268
+						t34[v269] = true
+					end
+				end
+			end
+
+			if Get.HiveBonuses then
+				for _, hiveBonuse in ipairs(Get.HiveBonuses) do
+					local v272 = RQValue.Resolve(hiveBonuse, Q, v256, OldRNG)
+
+					if v272 then
+						local v273 = v263(v22(true, hiveBonuse.Type, hiveBonuse.Op, hiveBonuse.Params))
+
+						t33[v273] += v272
+						t34[v273] = true
+					end
+				end
+			end
+
+			for i = 1, RC do
+				v257:NextNumber()
+			end
+
+			if Get.Abilities then
+				for _, ability in ipairs(Get.Abilities) do
+					local NamePool = ability.NamePool and RandomPools.SelectFromOrderedList(ability.NamePool, v256) or ability.Name
+
+					if NamePool then
+						t36["A_" .. NamePool] = true
+					end
+				end
+			end
+
+			local Upgrades = Get.Upgrades or {}
+			local v279 = #Upgrades
+			local t37 = {}
+			local t38 = {}
+			local t39 = {}
+			local t40 = {}
+			local t41 = {}
+			local t42 = {}
+			local t43 = {}
+			local t44 = {}
+			local t45 = {}
+			local t46 = {}
+
+			for i, Upgrade in ipairs(Upgrades) do
+				local v292 = tostring(Upgrade)
+
+				t39[v292] = i
+				t40[i] = Upgrade
+				t41[i] = Upgrade.Max
+
+				local v293 = RQValue.Resolve(Upgrade.Chance, Q, v256, OldRNG) or 0
+
+				if not Upgrade.CausticOnly then
+					t37[#t37 + 1] = {
+						v292,
+						v293
+					}
+				end
+
+				t38[#t38 + 1] = {
+					v292,
+					v293
+				}
+
+				if Upgrade.BeeAbilityPool then
+					t44[i] = Upgrade.BeeAbilityPool
+					t45[#t45 + 1] = i
+				elseif Upgrade.BeeAbility then
+					t43[i] = "A_" .. Upgrade.BeeAbility
+					t46[#t46 + 1] = i
+				else
+					local v294 = Upgrade.HiveBonusStat ~= nil
+					local HiveBonusStat = v294 and Upgrade.HiveBonusStat or Upgrade.BeeStat
+
+					if HiveBonusStat then
+						t42[i] = v263(v22(v294, HiveBonusStat, Upgrade.Op, Upgrade.Params))
+
+						if not v294 and v151(HiveBonusStat) then
+							t35[t42[i]] = true
+						end
+					end
+				end
+			end
+
+			for k in pairs(t35) do
+				if not t34[k] then
+					t33[k] = 1
+				end
+			end
+
+			local t47 = {}
+			local t48 = {}
+
+			for i = 1, v279 do
+				local v300 = t42[i]
+
+				if v300 and not t47[v300] then
+					t47[v300] = true
+					t48[#t48 + 1] = v300
+				end
+			end
+
+			local t49 = {}
+
+			for _, v in ipairs(t48) do
+				t49[v] = not v252 or t30[t32[v]] == true
+			end
+
+			local n9 = 0
+			local t50 = {}
+			local t51 = {}
+			local t52 = {}
+			local t53 = {}
+			local u309 = t37
+			local u310 = t38
+
+			local function v311(p44, p45, p46, p47)
+				for i = 1, p44 do
+					local v313 = p45 and u310
+					local v314 = RandomPools.SelectFromOrderedList(v313 or u309, v256)
+
+					if v314 then
+						local v315 = t39[v314]
+						local v316 = t40[v315]
+						local n10 = 0
+
+						if v316.Value ~= nil then
+							n10 = RQValue.Resolve(v316.Value, Q, v256, OldRNG) or 0
+						end
+
+						p46[v315] += 1
+						p47[v315] += n10
+
+						local v318 = t41[v315]
+
+						if v318 and v318 <= p46[v315] then
+							u309 = v227(u309, v314)
+							u310 = v227(u310, v314)
+						end
+					end
+				end
+			end
+
+			local t54 = {}
+			local t55 = {}
+
+			for i = 1, v279 do
+				t54[i] = 0
+				t55[i] = 0
+			end
+
+			for _, v in ipairs(W) do
+				if v[2] then
+					if v[3] and v[3] > 0 then
+						for i = 1, v[3] do
+							v257:NextNumber()
+						end
+					end
+
+					local v325 = WaxTypes.TypeByID[v[1]]
+
+					v311(v325.Upgrades or 0, v325.Name == "Caustic" or v325.Name == "Debug", t54, t55)
+				end
+			end
+
+			for i = 1, v279 do
+				if t54[i] > 0 then
+					if t42[i] then
+						t33[t42[i]] += t55[i]
+					end
+
+					if t43[i] then
+						t36[t43[i]] = true
+					end
+				end
+			end
+
+			clone = v257:Clone()
+
+			for _, v in ipairs(t45) do
+				if t54[v] > 0 then
+					local v329 = RandomPools.SelectFromOrderedList(t44[v], v256)
+
+					if v329 then
+						t36["A_" .. v329] = true
+					end
+				end
+			end
+
+			local v330 = v257
+			local t56 = {}
+			local n11 = 0
+			local n12 = 0
+
+			local function v334()
+				n12 += 1
+
+				local v335 = t56[n12]
+
+				if v335 == nil then
+					local v336 = n12 + 64
+
+					for i = n11 + 1, v336 do
+						t56[i] = v330:NextNumber()
+					end
+
+					n11 = v336
+					v335 = t56[n12]
+				end
+
+				return v335
+			end
+
+			local t57 = {}
+			local t58 = {}
+			local t59 = {}
+			local n13 = 0
+
+			local function v342(p48, p49)
+				n13 += 1
+				t57[n13] = p48
+				t58[n13] = p49
+				t59[n13] = 0
+
+				return n13
+			end
+
+			local t60 = {}
+
+			local function v344(p50, p51)
+				local v345 = t60[p50]
+
+				if not v345 then
+					v345 = {}
+					t60[p50] = v345
+				end
+
+				local v346 = math.floor(p51 * 1000000 + 0.5)
+				local v347 = v345[v346]
+
+				if not v347 then
+					local v348, v349 = v23(t32[p50], t33[p50] + p51, p51)
+
+					v347 = v342(v348, v349)
+					v345[v346] = v347
+				end
+
+				return v347
+			end
+
+			local t61 = {}
+			local t62 = {}
+
+			local function v352(p52)
+				local v353 = t61[p52]
+
+				if not v353 then
+					v353 = "A_" .. p52
+					t61[p52] = v353
+				end
+
+				return v353
+			end
+			local function v354(p53)
+				local v355 = t62[p53]
+
+				if not v355 then
+					local v356, v357 = v24(p53)
+
+					v355 = v342(v356, v357)
+					t62[p53] = v355
+				end
+
+				return v355
+			end
+
+			local t63 = {}
+			local t64 = {}
+			local t65 = {}
+
+			for i = 1, v279 do
+				t63[i] = 0
+				t64[i] = 0
+			end
+
+			for _, v in ipairs(t48) do
+				t65[v] = 0
+			end
+
+			local t66 = {}
+			local t67 = {}
+
+			for _, v in ipairs(t48) do
+				if t49[v] then
+					t67[#t67 + 1] = v
+				end
+			end
+
+			for i = 1, v279 do
+				local v369 = t42[i]
+
+				if v369 and t49[v369] then
+					t66[i] = v369
+				end
+			end
+
+			local v370 = #t67
+			local v371 = #t46
+			local v372 = #t45
+			local t68 = {}
+			local t69 = {}
+			local t70 = {}
+
+			for i = 1, v279 do
+				local v377 = t66[i] ~= nil
+				local v378 = t43[i] ~= nil and (not v252 or t30[t43[i]] == true)
+
+				t68[i] = v377 or v378 or t44[i] ~= nil or t41[i] ~= nil
+				t69[i] = v377 or v378
+
+				if t68[i] then
+					t70[#t70 + 1] = i
+				end
+			end
+
+			local v379 = v252 and v372 == 0
+			local now = os.clock()
+
+			local function v381()
+				if os.clock() - now > 0.03 then
+					task.wait()
+					set_thread_identity(2)
+					now = os.clock()
+				end
+			end
+
+			local n14 = 32768
+
+			local function v383(p54)
+				n8 += p54
+
+				if n14 <= n8 then
+					n14 = n8 + 32768
+					set_thread_identity(v237)
+					p41(n8, v233)
+					set_thread_identity(2)
+					v381()
+				end
+			end
+
+			local t71 = {}
+			local n15 = 0
+			local t72 = {}
+			local t73 = {}
+
+			local function v388(p55, p56)
+				n15 += 1
+
+				local n16 = 0
+				local v390 = not v252
+
+				for i = 1, v370 do
+					local v392 = t67[i]
+					local v393 = t65[v392]
+
+					if v393 > 0.0001 then
+						n16 += 1
+						t73[n16] = v344(v392, v393)
+						v390 = true
+					elseif v393 < -0.0001 then
+						n16 += 1
+						t73[n16] = v344(v392, v393)
+					end
+				end
+
+				for i = 1, v371 do
+					local v395 = t46[i]
+
+					if t63[v395] > 0 then
+						local v396 = t43[v395]
+
+						if not t36[v396] then
+							if t72[v396] ~= n15 and (not v252 or t30[v396]) then
+								t72[v396] = n15
+								n16 += 1
+								t73[n16] = v354(v396)
+								v390 = true
+							end
+						end
+					end
+				end
+
+				if v372 > 0 then
+					n12 = p55
+
+					for i = 1, v372 do
+						local v398 = t45[i]
+
+						if t54[v398] + t63[v398] > 0 then
+							local v399 = RandomPools.SelectFromOrderedList(t44[v398], v334)
+
+							if v399 then
+								local v400 = v352(v399)
+
+								if not t36[v400] and t72[v400] ~= n15 then
+									if not v252 or t30[v400] then
+										t72[v400] = n15
+										n16 += 1
+										t73[n16] = v354(v400)
+										v390 = true
+									end
+								end
+							end
+						end
+					end
+				end
+
+				if v390 then
+					if n16 > 0 then
+						local v401 = t71
+
+						for i = 1, n16 do
+							local v403 = t73[i]
+
+							t59[v403] += p56
+
+							local v404 = v401[v403]
+
+							if not v404 then
+								v404 = {}
+								v401[v403] = v404
+							end
+
+							v401 = v404
+						end
+
+						v401[0] = (v401[0] or 0) + p56
+					elseif not v252 then
+						t71[0] = (t71[0] or 0) + p56
+					end
+				end
+
+				v383(p56)
+			end
+			local function v405()
+				local n17 = 1
+
+				for i = 1, n13, n17 do
+					local v408 = t59[i]
+
+					if v408 > 0 then
+						local v409 = t58[i]
+
+						t29[v409] = (t29[v409] or 0) + v408
+					end
+				end
+
+				local t74 = {}
+
+				local function v411(p57, p58)
+					local v412 = p57[0]
+
+					if v412 then
+						local v413 = p58 > 0 and table.concat(t74, " | ", 1, p58) or "No changes"
+
+						t28[v413] = (t28[v413] or 0) + v412
+					end
+
+					for k, v in pairs(p57) do
+						if k ~= 0 then
+							t74[p58 + 1] = t57[k]
+							v411(v, p58 + 1)
+						end
+					end
+				end
+
+				v411(t71, 0)
+			end
+
+			local t75 = {}
+
+			for k, v in pairs(t39) do
+				t75[v] = k
+			end
+
+			local t76 = {}
+			local t77 = {}
+			local n18 = 1
+
+			for i = 1, v279 do
+				if t41[i] then
+					t76[#t76 + 1] = i
+					t77[i] = n18
+					n18 *= t41[i] + 1
+				end
+			end
+
+			local v423 = n18 < 1e10
+			local n19 = 0
+
+			for _, v in ipairs(t76) do
+				n19 += math.min(t54[v], t41[v]) * t77[v]
+			end
+
+			local function v427(p59, p60, p61)
+				local t78 = {}
+				local v429 = t37
+				local v430 = t38
+
+				for _, v in ipairs(t76) do
+					local v433 = t54[v] + t63[v]
+
+					t78[v] = v433
+
+					if t41[v] <= v433 then
+						v429 = v227(v429, t75[v])
+						v430 = v227(v430, t75[v])
+					end
+				end
+
+				n12 = p59
+
+				local t79 = {}
+				local t80 = {}
+				local n20 = 0
+
+				for i = 1, p60 do
+					local v438 = RandomPools.SelectFromOrderedList(p61 and v430 or v429, v334)
+
+					if v438 then
+						local v439 = t39[v438]
+						local v440 = t40[v439]
+						local n21 = 0
+
+						if v440.Value ~= nil then
+							n21 = RQValue.Resolve(v440.Value, Q, v334, OldRNG) or 0
+						end
+
+						n20 += 1
+						t79[n20] = v439
+						t80[n20] = n21
+
+						local v442 = t41[v439]
+
+						if v442 then
+							t78[v439] += 1
+
+							if v442 <= t78[v439] then
+								v429 = v227(v429, v438)
+								v430 = v227(v430, v438)
+							end
+						end
+					end
+				end
+
+				local n22 = 0
+
+				for _, v in ipairs(t76) do
+					n22 += math.min(t78[v], t41[v]) * t77[v]
+				end
+
+				local t81 = {}
+				local t82 = {}
+				local n23 = 0
+				local n24 = 0
+
+				for i = 1, n20 do
+					local v451 = t79[i]
+
+					if t68[v451] then
+						n23 += 1
+						t81[n23] = v451
+						t82[n23] = t80[i]
+					end
+
+					if t69[v451] then
+						n24 += 1
+					end
+				end
+
+				return {
+					n = n23,
+					tags = t81,
+					vals = t82,
+					rel = n24,
+					p1 = n12,
+					endKey = n22
+				}
+			end
+
+			local t83 = {}
+			local t84 = {}
+			local t85 = {}
+			local t86 = {}
+
+			for i = 1, v232 do
+				local v457 = WaxTypes.TypeByID[t4[p39[i]]]
+
+				t84[i] = v457.Upgrades or 0
+				t85[i] = v457.Name == "Caustic" or v457.Name == "Debug"
+
+				local v458 = t84[i] * 2 + (t85[i] and 1 or 0)
+
+				if not t83[v458] then
+					t83[v458] = {}
+				end
+
+				t86[i] = t83[v458]
+			end
+
+			local function v459(p62, p63, p64)
+				if v423 then
+					local v460 = t86[p62]
+					local v461 = p63 * 65536 + p64
+					local v462 = v460[v461]
+
+					if not v462 then
+						v462 = v427(p64, t84[p62], t85[p62])
+						v460[v461] = v462
+					end
+
+					return v462
+				end
+
+				return v427(p64, t84[p62], t85[p62])
+			end
+			local function v463(p65)
+				local tags = p65.tags
+				local vals = p65.vals
+
+				for i = 1, p65.n do
+					local v467 = tags[i]
+
+					n9 += 1
+					t50[n9] = v467
+					t51[n9] = t63[v467]
+					t63[v467] += 1
+
+					local v468 = t66[v467]
+
+					if v468 then
+						t52[n9] = t64[v467]
+						t53[n9] = t65[v468]
+
+						local v469 = vals[i]
+
+						t64[v467] += v469
+						t65[v468] += v469
+					end
+				end
+			end
+			local function v470(p66)
+				while p66 < n9 do
+					local v471 = t50[n9]
+
+					t63[v471] = t51[n9]
+
+					local v472 = t66[v471]
+
+					if v472 then
+						t64[v471] = t52[n9]
+						t65[v472] = t53[n9]
+					end
+
+					n9 -= 1
+				end
+			end
+
+			local n25 = 1
+			local n26 = 0
+
+			local function v475(p67, p68, p69)
+				local v476 = p67 == v232
+
+				for i = 1, 32 do
+					local v478 = v459(p67, p69, p68 + i)
+					local rel = v478.rel
+
+					if v476 and v379 and n26 == 0 and rel == 0 then
+						v383(n25)
+					else
+						local v480 = n9
+
+						v463(v478)
+						n26 += rel
+
+						if v476 then
+							v388(v478.p1, n25)
+						else
+							v475(p67 + 1, v478.p1, v478.endKey)
+						end
+
+						n26 -= rel
+						v470(v480)
+					end
+
+					if not u108 then
+						return
+					end
+				end
+			end
+
+			local t87 = {}
+
+			local function v482(p70, p71)
+				t87[1] = p70
+				t87[2] = p71
+
+				local n27 = 2
+
+				for i = 1, #t70 do
+					local v485 = t70[i]
+					local v486 = t63[v485]
+
+					if v486 > 0 then
+						t87[n27 + 1] = v485
+						t87[n27 + 2] = v486
+						t87[n27 + 3] = math.floor(t64[v485] * 10000000 + 0.5)
+						n27 += 3
+					end
+				end
+
+				return table.concat(t87, ",", 1, n27)
+			end
+			local function v487(p72, p73, p74)
+				local t88 = {}
+				local n28 = 0
+				local n29 = 0
+
+				for i = 1, #t70 do
+					local v492 = t70[i]
+					local v493 = t63[v492]
+
+					if v493 > 0 then
+						t88[n28 + 1] = v492
+						t88[n28 + 2] = v493
+						t88[n28 + 3] = t64[v492]
+						n28 += 3
+
+						if t69[v492] then
+							n29 += v493
+						end
+					end
+				end
+
+				return {
+					p = p72,
+					limKey = p73,
+					w = p74,
+					rel = n29,
+					data = t88,
+					m = n28
+				}
+			end
+			local function v494(p75)
+				local data = p75.data
+
+				for i = 1, p75.m, 3 do
+					local v497 = data[i]
+
+					t63[v497] = data[i + 1]
+
+					local v498 = t66[v497]
+
+					if v498 then
+						local v499 = data[i + 2]
+
+						t64[v497] = v499
+						t65[v498] += v499
+					end
+				end
+			end
+			local function v500(p76)
+				local data = p76.data
+
+				for i = 1, p76.m, 3 do
+					local v503 = data[i]
+
+					t63[v503] = 0
+					t64[v503] = 0
+
+					local v504 = t66[v503]
+
+					if v504 then
+						t65[v504] = 0
+					end
+				end
+			end
+			local function v505(p77, p78)
+				local t89 = {}
+				local t90 = {}
+				local n30 = 0
+
+				for _, v in ipairs(p77) do
+					if not u108 then
+						return nil, "cancel"
+					end
+
+					v381()
+					v494(v)
+
+					for i = 1, 32 do
+						local v512 = v459(p78, v.limKey, v.p + i)
+						local v513 = n9
+
+						v463(v512)
+
+						local v514 = v482(v512.p1, v512.endKey)
+						local v515 = t89[v514]
+
+						if v515 then
+							v515.w += v.w
+						else
+							n30 += 1
+
+							if n30 > 150000 then
+								v470(v513)
+								v500(v)
+
+								return nil, "cap"
+							end
+
+							local v516 = v487(v512.p1, v512.endKey, v.w)
+
+							t89[v514] = v516
+							t90[n30] = v516
+						end
+
+						v470(v513)
+					end
+
+					v500(v)
+				end
+
+				return t90
+			end
+
+			local ok, result = pcall(function()
+				local t91 = { {
+					p = 0,
+					limKey = n19,
+					w = 1,
+					rel = 0,
+					data = {},
+					m = 0
+				} }
+				local n31 = 0
+				local n32 = 0
+				local exitTo
+
+				while true do
+					if not (n31 < v232 - 1) then
+						exitTo = 1
+
+						break
+					end
+
+					local v523 = #t91
+
+					if n32 > 0 and v523 * 32 > 150000 and 16 * n32 < v523 then
+						exitTo = 1
+
+						break
+					end
+
+					local v524, v525 = v505(t91, n31 + 1)
+
+					if v525 ~= "cancel" then
+						if not v524 then
+							exitTo = 1
+
+							break
+						end
+
+						n32 = v523
+						t91 = v524
+						n31 += 1
+
+						continue
+					end
+
+					break
+				end
+
+				if exitTo ~= 1 then
+					return
+				end
+
+				for _, v in ipairs(t91) do
+					if not u108 then
+						break
+					end
+
+					v494(v)
+					n25 = v.w
+					n26 = v.rel
+					v475(n31 + 1, v.p, v.limKey)
+					v500(v)
+				end
+			end)
+
+			v405()
+
+			if not ok then
+				error(result)
+			end
+		end)
+
+		set_thread_identity(v237)
+		p42(ok, result, t28, v233, t29)
+	end
+	v124 = function(p79, p80, p81, p82, p83, p84, p85)
+		local t92 = {}
+		local u529 = false
+		local v530 = get_thread_identity()
+
+		set_thread_identity(2)
+
+		local ok, result = pcall(function()
+			local v533 = v99()
+			local RQValue = v533.RQValue
+			local RandomPools = v533.RandomPools
+			local WaxTypes = v533.WaxTypes
+			local BeequipTypes = v533.BeequipTypes
+			local Get = BeequipTypes.Types[p79.T] or BeequipTypes.Get and BeequipTypes.Get(p79.T) or BeequipTypes[p79.T]
+			local S
+
+			if p82 then
+				S = p79.S or p79.OS
+			else
+				S = p79.OS or p79.S
+			end
+
+			local Q = p79.Q or 0
+			local RC = p79.RC or 0
+			local OldRNG = Get.OldRNG
+			local t93 = {}
+			local v544 = #p83 > 0
+
+			for _, v in ipairs(p83) do
+				t93[v.key] = true
+			end
+
+			local v547 = Random.new(S)
+
+			local function v548()
+				return v547:NextNumber()
+			end
+
+			local t94 = {}
+			local t95 = {}
+			local t96 = {}
+			local t97 = {}
+			local t98 = {}
+
+			local function v554(p86)
+				local v555 = t94[p86]
+
+				if not v555 then
+					v555 = #t95 + 1
+					t94[p86] = v555
+					t95[v555] = p86
+					t96[v555] = 0
+				end
+
+				return v555
+			end
+
+			if Get.Modifiers then
+				for _, modifier in ipairs(Get.Modifiers) do
+					local v558 = RQValue.Resolve(modifier, Q, v548, OldRNG)
+
+					if v558 then
+						local v559 = v554(v22(false, modifier.Stat, modifier.Op, modifier.Params))
+
+						t96[v559] += v558
+						t97[v559] = true
+					end
+				end
+			end
+
+			if Get.HiveBonuses then
+				for _, hiveBonuse in ipairs(Get.HiveBonuses) do
+					local v562 = RQValue.Resolve(hiveBonuse, Q, v548, OldRNG)
+
+					if v562 then
+						local v563 = v554(v22(true, hiveBonuse.Type, hiveBonuse.Op, hiveBonuse.Params))
+
+						t96[v563] += v562
+						t97[v563] = true
+					end
+				end
+			end
+
+			local t99 = {}
+			local n33 = 0
+			local n34 = 0
+
+			local function v567()
+				n34 += 1
+
+				local v568 = t99[n34]
+
+				if v568 == nil then
+					local v569 = n34 + 256
+
+					for i = n33 + 1, v569 do
+						t99[i] = v547:NextNumber()
+					end
+
+					n33 = v569
+					v568 = t99[n34]
+				end
+
+				return v568
+			end
+			local function v571(p87, p88)
+				n34 = p88
+
+				if Get.Abilities then
+					for _, ability in ipairs(Get.Abilities) do
+						local NamePool = ability.NamePool and RandomPools.SelectFromOrderedList(ability.NamePool, v567) or ability.Name
+
+						if NamePool then
+							p87["A_" .. NamePool] = true
+						end
+					end
+				end
+			end
+
+			local t100 = {}
+
+			v571(t100, RC)
+
+			local Upgrades = Get.Upgrades or {}
+			local v577 = #Upgrades
+			local t101 = {}
+			local t102 = {}
+			local t103 = {}
+			local t104 = {}
+			local t105 = {}
+			local t106 = {}
+			local t107 = {}
+			local t108 = {}
+			local v586 = false
+
+			for i, Upgrade in ipairs(Upgrades) do
+				local v589 = tostring(Upgrade)
+
+				t101[v589] = i
+				t102[i] = v589
+				t103[i] = Upgrade
+				t104[i] = Upgrade.Max
+
+				local n35 = 0
+
+				RQValue.Resolve(Upgrade.Chance, Q, function()
+					n35 += 1
+
+					return 0.5
+				end, OldRNG)
+
+				if n35 > 0 then
+					v586 = true
+				end
+
+				if Upgrade.BeeAbilityPool then
+					t107[i] = Upgrade.BeeAbilityPool
+					t108[#t108 + 1] = i
+				elseif Upgrade.BeeAbility then
+					t106[i] = "A_" .. Upgrade.BeeAbility
+				else
+					local v591 = Upgrade.HiveBonusStat ~= nil
+					local HiveBonusStat = v591 and Upgrade.HiveBonusStat or Upgrade.BeeStat
+
+					if HiveBonusStat then
+						t105[i] = v554(v22(v591, HiveBonusStat, Upgrade.Op, Upgrade.Params))
+
+						if not v591 and v151(HiveBonusStat) then
+							t98[t105[i]] = true
+						end
+					end
+				end
+			end
+
+			for k in pairs(t98) do
+				if not t97[k] then
+					t96[k] = 1
+				end
+			end
+
+			local t109 = {}
+			local t110 = {}
+
+			for i = 1, v577 do
+				local v597 = t105[i]
+
+				if v597 and not t109[v597] then
+					t109[v597] = true
+					t110[#t110 + 1] = v597
+				end
+			end
+
+			local t111 = {}
+
+			for _, v in ipairs(t110) do
+				t111[v] = not v544 or t93[t95[v]] == true
+			end
+
+			local function v601(p89)
+				local t112 = {}
+				local t113 = {}
+
+				for i = 1, v577 do
+					local v605 = t103[i]
+					local v606 = RQValue.Resolve(v605.Chance, Q, p89, OldRNG) or 0
+
+					if not v605.CausticOnly then
+						t112[#t112 + 1] = {
+							t102[i],
+							v606
+						}
+					end
+
+					t113[#t113 + 1] = {
+						t102[i],
+						v606
+					}
+				end
+
+				return t112, t113
+			end
+
+			local v607
+			local v608
+
+			if not v586 then
+				v607, v608 = v601(function()
+					return 0.5
+				end)
+			end
+
+			local v609 = WaxTypes.TypeByID[t4[p81]]
+			local Upgrades2 = v609.Upgrades or 0
+			local v611 = v609.Name == "Caustic" or v609.Name == "Debug"
+			local t114 = {}
+
+			local function v613(p90, p91)
+				local v614 = t114[p90]
+
+				if not v614 then
+					v614 = {}
+					t114[p90] = v614
+				end
+
+				local v615 = math.floor(p91 * 1000000 + 0.5)
+				local v616 = v614[v615]
+
+				if not v616 then
+					v616 = v23(t95[p90], t96[p90] + p91, p91)
+					v614[v615] = v616
+				end
+
+				return v616
+			end
+
+			local t115 = {}
+
+			local function v618(p92)
+				local v619 = t115[p92]
+
+				if not v619 then
+					v619 = v24(p92)
+					t115[p92] = v619
+				end
+
+				return v619
+			end
+
+			local t116 = {}
+			local t117 = {}
+
+			for i = 1, v577 do
+				t116[i] = 0
+			end
+
+			for _, v in ipairs(t110) do
+				t117[v] = 0
+			end
+
+			local t118 = {}
+			local now = os.clock()
+
+			for i = 0, p80 do
+				if not u108 then
+					break
+				end
+
+				local t119 = {}
+
+				v571(t119, i)
+
+				local v629, v630
+
+				if v586 then
+					v629, v630 = v601(v567)
+				else
+					v629 = v607
+					v630 = v608
+				end
+
+				n34 += 1
+
+				local n36 = 0
+
+				for i2 = 1, Upgrades2 do
+					local v633 = RandomPools.SelectFromOrderedList(v611 and v630 or v629, v567)
+
+					if v633 then
+						local v634 = t101[v633]
+						local v635 = t103[v634]
+						local n37 = 0
+
+						if v635.Value ~= nil then
+							n37 = RQValue.Resolve(v635.Value, Q, v567, OldRNG) or 0
+						end
+
+						if t116[v634] == 0 then
+							n36 += 1
+							t118[n36] = v634
+						end
+
+						t116[v634] += 1
+
+						local v637 = t105[v634]
+
+						if v637 then
+							t117[v637] += n37
+						end
+
+						local v638 = t104[v634]
+
+						if v638 and v638 <= t116[v634] then
+							v629 = v227(v629, v633)
+							v630 = v227(v630, v633)
+						end
+					end
+				end
+
+				for i2 = 1, n36 do
+					local v640 = t106[t118[i2]]
+
+					if v640 then
+						t119[v640] = true
+					end
+				end
+
+				for _, v in ipairs(t108) do
+					if t116[v] > 0 then
+						local v643 = RandomPools.SelectFromOrderedList(t107[v], v567)
+
+						if v643 then
+							t119["A_" .. v643] = true
+						end
+					end
+				end
+
+				local v644 = not v544
+				local t120 = {}
+
+				for _, v in ipairs(t110) do
+					if t111[v] then
+						local v648 = t117[v]
+
+						if v648 > 0.0001 then
+							v644 = true
+							t120[#t120 + 1] = v613(v, v648)
+						elseif v648 < -0.0001 then
+							t120[#t120 + 1] = v613(v, v648)
+						end
+					end
+				end
+
+				for k in pairs(t119) do
+					if not t100[k] and (not v544 or t93[k]) then
+						v644 = true
+						t120[#t120 + 1] = v618(k)
+					end
+				end
+
+				if v644 and #t120 > 0 then
+					u529 = true
+					t92[#t92 + 1] = {
+						offset = i + 1,
+						rc = i,
+						upgrades = t120
+					}
+				end
+
+				for i2 = 1, n36 do
+					local v651 = t118[i2]
+
+					t116[v651] = 0
+
+					local v652 = t105[v651]
+
+					if v652 then
+						t117[v652] = 0
+					end
+				end
+
+				if i % 256 == 0 then
+					set_thread_identity(v530)
+					p84(i, p80)
+					set_thread_identity(2)
+
+					if os.clock() - now > 0.05 then
+						task.wait()
+						set_thread_identity(2)
+						now = os.clock()
+					end
+				end
+			end
+		end)
+
+		set_thread_identity(v530)
+		p85(t92, u529, p80, ok, result)
+	end
+end
+
+if CoreGui:FindFirstChild("PocketWaxerV2") then
+	CoreGui.PocketWaxerV2:Destroy()
+end
+
+local ScreenGui = v18("ScreenGui", {
+	Name = "PocketWaxerV2"
+}, CoreGui)
+local Frame = v18("Frame", {
+	Size = UDim2.new(0, 600, 0, 450),
+	Position = UDim2.new(0.5, -300, 0.5, -225),
+	BackgroundColor3 = t1.BgMain,
+	Active = true,
+	Draggable = true,
+	ClipsDescendants = true
+}, ScreenGui)
+
+v18("UICorner", {}, Frame)
+
+local TextButton = v18("TextButton", {
+	Size = UDim2.new(0, 15, 0, 15),
+	Position = UDim2.new(1, -15, 1, -15),
+	BackgroundTransparency = 1,
+	Text = "◢",
+	TextColor3 = t1.TextMuted,
+	Font = t1.FontReg,
+	TextSize = 12,
+	ZIndex = 100,
+	AnchorPoint = Vector2.new(0, 0)
+}, Frame)
+local u656 = false
+local Position
+local AbsoluteSize
+
+TextButton.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		u656 = true
+		Position = input.Position
+		AbsoluteSize = Frame.AbsoluteSize
+
+		return
+	elseif input.UserInputType == Enum.UserInputType.Touch then
+		u656 = true
+		Position = input.Position
+		AbsoluteSize = Frame.AbsoluteSize
+	end
+end)
+
+local t121 = {}
+
+table.insert(t121, UserInputService.InputChanged:Connect(function(input)
+	if u656 and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+		if u113 then
+			return
+		end
+
+		local v660 = input.Position - Position
+		local v661 = math.max(600, AbsoluteSize.X + v660.X)
+		local v662 = math.max(300, AbsoluteSize.Y + v660.Y)
+
+		Frame.Size = UDim2.new(0, v661, 0, v662)
+	end
+end))
+table.insert(t121, UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		u656 = false
+
+		return
+	elseif input.UserInputType == Enum.UserInputType.Touch then
+		u656 = false
+	end
+end))
+
+local TextButton2
+
+do
+	local TextButton3 = v18("TextButton", {
+		Size = UDim2.new(0, 40, 0, 40),
+		Position = UDim2.new(1, -80, 0, 0),
+		BackgroundTransparency = 1,
+		Text = "",
+		AutoButtonColor = false
+	}, Frame)
+
+	v18("Frame", {
+		Size = UDim2.new(0, 12, 0, 2),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, 0),
+		BackgroundColor3 = Color3.fromRGB(200, 200, 200),
+		BorderSizePixel = 0
+	}, TextButton3)
+	TextButton2 = v18("TextButton", {
+		Size = UDim2.new(0, 40, 0, 40),
+		Position = UDim2.new(1, -40, 0, 0),
+		BackgroundTransparency = 1,
+		Text = "",
+		AutoButtonColor = false
+	}, Frame)
+
+	for _, v in ipairs({
+		45,
+		-45
+	}) do
+		v18("Frame", {
+			Size = UDim2.new(0, 16, 0, 2),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 0.5, 0),
+			Rotation = v,
+			BackgroundColor3 = t1.Danger,
+			BorderSizePixel = 0
+		}, TextButton2)
+	end
+
+	local color3 = Color3.fromRGB(150, 255, 150)
+	local color32 = Color3.fromRGB(110, 150, 220)
+	local TextButton4 = v18("TextButton", {
+		Size = UDim2.new(0, 0, 0, 15),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Position = UDim2.new(0, 14, 0, 6),
+		BackgroundTransparency = 1,
+		Text = "Greg's Predictor",
+		TextColor3 = color3,
+		Font = t1.FontBold,
+		TextSize = 13,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		AutoButtonColor = false
+	}, Frame)
+	local TextButton5 = v18("TextButton", {
+		Size = UDim2.new(0, 0, 0, 13),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Position = UDim2.new(0, 14, 0, 21),
+		BackgroundTransparency = 1,
+		Text = "https://discord.gg/bqs",
+		TextColor3 = color32,
+		Font = t1.FontReg,
+		TextSize = 10,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		AutoButtonColor = false
+	}, Frame)
+	local u671 = false
+
+	local function v672()
+		v16("https://discord.gg/bqs")
+
+		if u671 then
+			return
+		end
+
+		u671 = true
+		TextButton5.Text = setclipboard_ and "Copied!" or "Clipboard unavailable"
+		TextButton5.TextColor3 = Color3.fromRGB(120, 220, 120)
+		task.wait(1)
+		TextButton5.Text = "https://discord.gg/bqs"
+		TextButton5.TextColor3 = color32
+		u671 = false
+	end
+
+	TextButton4.MouseButton1Click:Connect(v672)
+	TextButton5.MouseButton1Click:Connect(v672)
+
+	local Size = Frame.Size
+	local t122 = {}
+
+	local function v675(p93)
+		if p93:IsA("GuiObject") then
+			t122[p93] = p93.Visible
+			p93.Visible = false
+		end
+	end
+
+	TextButton3.MouseButton1Click:Connect(function()
+		u113 = not u113
+
+		if u113 then
+			Size = Frame.Size
+			t122 = {}
+
+			for _, child in ipairs(Frame:GetChildren()) do
+				if child ~= TextButton4 and child ~= TextButton5 and child ~= TextButton3 and child ~= TextButton2 then
+					v675(child)
+				end
+			end
+
+			for _, child in ipairs(ScreenGui:GetChildren()) do
+				if child ~= Frame then
+					v675(child)
+				end
+			end
+
+			Frame.Size = UDim2.new(0, Size.X.Offset, 0, 40)
+		else
+			Frame.Size = Size
+
+			for k, v in pairs(t122) do
+				if k.Parent then
+					k.Visible = v
+				end
+			end
+
+			t122 = {}
+		end
+	end)
+end
+
+local TextButton3 = v18("TextButton", {
+	Size = UDim2.new(0.33333333333333331, -10, 0, 25),
+	Position = UDim2.new(0, 10, 0, 85),
+	BackgroundColor3 = t1.BgButtonLight,
+	Text = "SINGLE",
+	TextColor3 = t1.TextWhite,
+	Font = t1.FontBold,
+	TextSize = 10
+}, Frame)
+
+v18("UICorner", {}, TextButton3)
+
+local TextButton4 = v18("TextButton", {
+	Size = UDim2.new(0.33333333333333331, -10, 0, 25),
+	Position = UDim2.new(0.33333333333333331, 5, 0, 85),
+	BackgroundColor3 = t1.BgButtonDark,
+	Text = "BATCH",
+	TextColor3 = t1.TextDarkMuted,
+	Font = t1.FontBold,
+	TextSize = 10
+}, Frame)
+
+v18("UICorner", {}, TextButton4)
+
+local TextButton5 = v18("TextButton", {
+	Size = UDim2.new(0.33333333333333331, -10, 0, 25),
+	Position = UDim2.new(0.66666666666666663, 0, 0, 85),
+	BackgroundColor3 = t1.BgButtonDark,
+	Text = "EXPLORE",
+	TextColor3 = t1.TextDarkMuted,
+	Font = t1.FontBold,
+	TextSize = 10
+}, Frame)
+
+v18("UICorner", {}, TextButton5)
+
+if not v27 then
+	TextButton5.Text = "EXPLORE🔒"
+	TextButton5.TextColor3 = t1.Danger
+	TextButton5.AutoButtonColor = false
+end
+
+local currentStats, v686, TextBox, TextButton6, TextButton7, Frame2, TextButton8, TextButton9, TextButton10, Frame3
+local Frame4, TextLabel, TextButton11, TextButton12, TextButton13, TextButton14, TextButton15, Frame5, TextButton16, TextButton17
+local TextButton18, TextBox2, TextButton19, v708, TextButton20, TextButton21, TextLabel2, TextButton22, v713, v714
+local v715, v716, v717, v718, v719
+
+do
+	local function v720(p94, p95, p96, p97)
+		local Frame6 = v18("Frame", {
+			Size = p95,
+			Position = p96,
+			BackgroundColor3 = t1.BgPanel
+		}, p94)
+
+		v18("UICorner", {}, Frame6)
+
+		local TextLabel3 = v18("TextLabel", {
+			Size = UDim2.new(1, -10, 0, 32),
+			Position = UDim2.new(0, 10, 0, 2),
+			BackgroundTransparency = 1,
+			Text = p97,
+			TextColor3 = t1.TextMuted,
+			Font = t1.FontBold,
+			TextSize = 11,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			RichText = true,
+			TextWrapped = true
+		}, Frame6)
+		local ScrollingFrame = v18("ScrollingFrame", {
+			Size = UDim2.new(1, -6, 1, -38),
+			Position = UDim2.new(0, 3, 0, 36),
+			BackgroundTransparency = 1,
+			ScrollBarThickness = 3,
+			CanvasSize = UDim2.new(0, 0, 0, 0),
+			ScrollingDirection = Enum.ScrollingDirection.Y
+		}, Frame6)
+		local TextLabel4 = v18("TextLabel", {
+			Size = UDim2.new(1, -8, 0, 0),
+			Position = UDim2.new(0, 4, 0, 0),
+			BackgroundTransparency = 1,
+			TextColor3 = t1.TextHighlight,
+			Font = t1.FontReg,
+			TextSize = 12,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			TextWrapped = true,
+			RichText = true
+		}, ScrollingFrame)
+
+		local function v725()
+			local textSize = TextService:GetTextSize(TextLabel4.Text, TextLabel4.TextSize, TextLabel4.Font, Vector2.new(ScrollingFrame.AbsoluteSize.X - 12, 10000))
+
+			TextLabel4.Size = UDim2.new(1, -8, 0, textSize.Y + 10)
+			ScrollingFrame.CanvasSize = UDim2.new(0, 0, 0, textSize.Y + 20)
+		end
+
+		TextLabel4:GetPropertyChangedSignal("Text"):Connect(v725)
+		ScrollingFrame:GetPropertyChangedSignal("AbsoluteSize"):Connect(v725)
+
+		return TextLabel3, TextLabel4
+	end
+
+	currentStats, v686 = v720(Frame, UDim2.new(0, 190, 1, -185), UDim2.new(0, 10, 0, 115), "CURRENT STATS")
+
+	local Frame6 = v18("Frame", {
+		Size = UDim2.new(0, 190, 0, 52),
+		Position = UDim2.new(0, 10, 1, -60),
+		BackgroundColor3 = t1.BgPanel,
+		BorderSizePixel = 0
+	}, Frame)
+
+	v18("UICorner", {}, Frame6)
+	TextBox = v18("TextBox", {
+		Size = UDim2.new(1, -10, 0, 20),
+		Position = UDim2.new(0, 5, 0, 4),
+		BackgroundColor3 = t1.BgButtonDark,
+		TextColor3 = t1.TextWhite,
+		PlaceholderText = "Paste Beequip JSON...",
+		PlaceholderColor3 = t1.TextDarkMuted,
+		Font = t1.FontReg,
+		TextSize = 9,
+		ClearTextOnFocus = false,
+		Text = ""
+	}, Frame6)
+	v18("UICorner", {}, TextBox)
+	TextButton6 = v18("TextButton", {
+		Size = UDim2.new(0.48, -2, 0, 20),
+		Position = UDim2.new(0, 5, 0, 27),
+		BackgroundColor3 = t1.BgButtonMedium,
+		Text = "COPY DATA",
+		TextColor3 = t1.TextWhite,
+		Font = t1.FontBold,
+		TextSize = 9
+	}, Frame6)
+	v18("UICorner", {}, TextButton6)
+	TextButton7 = v18("TextButton", {
+		Size = UDim2.new(0.48, -2, 0, 20),
+		Position = UDim2.new(0.52, 2, 0, 27),
+		BackgroundColor3 = t1.Info,
+		Text = "IMPORT",
+		TextColor3 = t1.TextWhite,
+		Font = t1.FontBold,
+		TextSize = 9
+	}, Frame6)
+	v18("UICorner", {}, TextButton7)
+
+	local Frame7 = v18("Frame", {
+		Size = UDim2.new(1, -215, 1, -125),
+		Position = UDim2.new(0, 205, 0, 115),
+		BackgroundTransparency = 1
+	}, Frame)
+
+	Frame2 = v18("Frame", {
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundTransparency = 1
+	}, Frame7)
+
+	local prediction, v730 = v720(Frame2, UDim2.new(1, 0, 1, -35), UDim2.new(0, 0, 0, 0), "PREDICTION")
+	local Frame8 = v18("Frame", {
+		Size = UDim2.new(1, 0, 0, 30),
+		Position = UDim2.new(0, 0, 1, -30),
+		BackgroundTransparency = 1
+	}, Frame2)
+
+	TextButton8 = v18("TextButton", {
+		Size = UDim2.new(0.33, -2, 1, 0),
+		BackgroundColor3 = t1.Success,
+		Text = "ZOOM IN",
+		TextColor3 = t1.TextWhite,
+		Font = t1.FontBold,
+		TextSize = 10
+	}, Frame8)
+	v18("UICorner", {}, TextButton8)
+	TextButton9 = v18("TextButton", {
+		Size = UDim2.new(0.33, -2, 1, 0),
+		Position = UDim2.new(0.33, 2, 0, 0),
+		BackgroundColor3 = t1.Danger,
+		Text = "STEP BACK",
+		TextColor3 = t1.TextWhite,
+		Font = t1.FontBold,
+		TextSize = 10,
+		Visible = false
+	}, Frame8)
+	v18("UICorner", {}, TextButton9)
+	TextButton10 = v18("TextButton", {
+		Size = UDim2.new(0.34, -2, 1, 0),
+		Position = UDim2.new(0.66, 4, 0, 0),
+		BackgroundColor3 = t1.Info,
+		Text = "COPY ALL (32)",
+		TextColor3 = t1.TextWhite,
+		Font = t1.FontBold,
+		TextSize = 10
+	}, Frame8)
+	v18("UICorner", {}, TextButton10)
+	Frame3 = v18("Frame", {
+		Size = UDim2.new(0, 160, 1, -55),
+		BackgroundColor3 = t1.BgPanel,
+		Visible = false
+	}, Frame7)
+	v18("UICorner", {}, Frame3)
+	v18("TextLabel", {
+		Size = UDim2.new(1, -10, 0, 20),
+		Position = UDim2.new(0, 5, 0, 5),
+		BackgroundTransparency = 1,
+		Text = "SELECT FILTERS:",
+		TextColor3 = t1.TextMuted,
+		Font = t1.FontBold,
+		TextSize = 10,
+		TextXAlignment = Enum.TextXAlignment.Left
+	}, Frame3)
+
+	local ScrollingFrame = v18("ScrollingFrame", {
+		Size = UDim2.new(1, -4, 1, -30),
+		Position = UDim2.new(0, 2, 0, 25),
+		BackgroundTransparency = 1,
+		ScrollBarThickness = 2,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y
+	}, Frame3)
+
+	Frame4 = v18("Frame", {
+		Size = UDim2.new(1, -165, 1, 0),
+		Position = UDim2.new(0, 165, 0, 0),
+		BackgroundTransparency = 1,
+		Visible = false
+	}, Frame7)
+
+	local Frame9 = v18("Frame", {
+		Size = UDim2.new(1, 0, 1, -55),
+		Position = UDim2.new(0, 0, 0, 0),
+		BackgroundColor3 = t1.BgPanel
+	}, Frame4)
+
+	v18("UICorner", {}, Frame9)
+	v18("TextLabel", {
+		Size = UDim2.new(1, -10, 0, 25),
+		Position = UDim2.new(0, 10, 0, 0),
+		BackgroundTransparency = 1,
+		Text = "MATCHED RESULTS",
+		TextColor3 = t1.TextMuted,
+		Font = t1.FontBold,
+		TextSize = 11,
+		TextXAlignment = Enum.TextXAlignment.Left
+	}, Frame9)
+
+	local ScrollingFrame2 = v18("ScrollingFrame", {
+		Size = UDim2.new(1, -6, 1, -30),
+		Position = UDim2.new(0, 3, 0, 28),
+		BackgroundTransparency = 1,
+		ScrollBarThickness = 3,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(0, 0, 0, 0)
+	}, Frame9)
+	local Frame10 = v18("Frame", {
+		Size = UDim2.new(1, 165, 0, 50),
+		Position = UDim2.new(0, -165, 1, -50),
+		BackgroundColor3 = t1.BgButtonDark
+	}, Frame4)
+
+	v18("UICorner", {}, Frame10)
+	TextLabel = v18("TextLabel", {
+		Size = UDim2.new(1, -85, 0, 20),
+		Position = UDim2.new(0, 10, 0, 3),
+		BackgroundTransparency = 1,
+		Text = "CHAIN: Empty",
+		TextColor3 = Color3.new(0.4, 1, 0.4),
+		Font = t1.FontReg,
+		TextSize = 9,
+		TextXAlignment = Enum.TextXAlignment.Left
+	}, Frame10)
+	TextButton11 = v18("TextButton", {
+		Size = UDim2.new(0, 50, 0, 20),
+		Position = UDim2.new(0, 10, 1, -25),
+		BackgroundColor3 = Color3.fromRGB(50, 50, 100),
+		Text = "ADD",
+		TextColor3 = t1.TextWhite,
+		Font = t1.FontBold,
+		TextSize = 10
+	}, Frame10)
+	v18("UICorner", {}, TextButton11)
+	TextButton12 = v18("TextButton", {
+		Size = UDim2.new(0, 50, 0, 20),
+		Position = UDim2.new(0, 65, 1, -25),
+		BackgroundColor3 = Color3.fromRGB(100, 50, 100),
+		Text = "REM",
+		TextColor3 = t1.TextWhite,
+		Font = t1.FontBold,
+		TextSize = 10
+	}, Frame10)
+	v18("UICorner", {}, TextButton12)
+	TextButton13 = v18("TextButton", {
+		Size = UDim2.new(0, 50, 0, 20),
+		Position = UDim2.new(0, 120, 1, -25),
+		BackgroundColor3 = t1.Danger,
+		Text = "CLR",
+		TextColor3 = t1.TextWhite,
+		Font = t1.FontBold,
+		TextSize = 10
+	}, Frame10)
+	v18("UICorner", {}, TextButton13)
+	TextButton14 = v18("TextButton", {
+		Size = UDim2.new(0, 50, 0, 20),
+		Position = UDim2.new(0, 175, 1, -25),
+		BackgroundColor3 = t1.Info,
+		Text = "COPY",
+		TextColor3 = t1.TextWhite,
+		Font = t1.FontBold,
+		TextSize = 10
+	}, Frame10)
+	v18("UICorner", {}, TextButton14)
+	TextButton15 = v18("TextButton", {
+		Size = UDim2.new(0, 75, 0, 44),
+		Position = UDim2.new(1, -80, 0, 3),
+		BackgroundColor3 = t1.Success,
+		Text = "START",
+		TextColor3 = t1.TextWhite,
+		Font = t1.FontBold,
+		TextSize = 12
+	}, Frame10)
+	v18("UICorner", {}, TextButton15)
+	Frame5 = v18("Frame", {
+		Size = UDim2.new(1, -165, 1, 0),
+		Position = UDim2.new(0, 165, 0, 0),
+		BackgroundTransparency = 1,
+		Visible = false
+	}, Frame7)
+
+	local Frame11 = v18("Frame", {
+		Size = UDim2.new(1, 0, 1, -55),
+		Position = UDim2.new(0, 0, 0, 0),
+		BackgroundColor3 = t1.BgPanel
+	}, Frame5)
+
+	v18("UICorner", {}, Frame11)
+	v18("TextLabel", {
+		Size = UDim2.new(1, -10, 0, 25),
+		Position = UDim2.new(0, 10, 0, 0),
+		BackgroundTransparency = 1,
+		Text = "EXPLORER RESULTS",
+		TextColor3 = t1.TextMuted,
+		Font = t1.FontBold,
+		TextSize = 11,
+		TextXAlignment = Enum.TextXAlignment.Left
+	}, Frame11)
+
+	local ScrollingFrame3 = v18("ScrollingFrame", {
+		Size = UDim2.new(1, -6, 1, -30),
+		Position = UDim2.new(0, 3, 0, 28),
+		BackgroundTransparency = 1,
+		ScrollBarThickness = 3,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(0, 0, 0, 0)
+	}, Frame11)
+	local Frame12 = v18("Frame", {
+		Size = UDim2.new(1, 165, 0, 50),
+		Position = UDim2.new(0, -165, 1, -50),
+		BackgroundColor3 = t1.BgButtonDark
+	}, Frame5)
+
+	v18("UICorner", {}, Frame12)
+	v18("TextLabel", {
+		Size = UDim2.new(0, 50, 0, 20),
+		Position = UDim2.new(0, 10, 0, 5),
+		BackgroundTransparency = 1,
+		Text = "STEPS:",
+		TextColor3 = Color3.new(0.7, 0.7, 0.7),
+		Font = t1.FontBold,
+		TextSize = 10,
+		TextXAlignment = Enum.TextXAlignment.Left
+	}, Frame12)
+
+	local TextBox3 = v18("TextBox", {
+		Size = UDim2.new(0, 50, 0, 20),
+		Position = UDim2.new(0, 60, 0, 5),
+		BackgroundColor3 = t1.BgMain,
+		TextColor3 = t1.TextWhite,
+		Text = "150",
+		Font = t1.FontBold,
+		TextSize = 11
+	}, Frame12)
+
+	v18("UICorner", {}, TextBox3)
+	TextButton16 = v18("TextButton", {
+		Size = UDim2.new(0, 100, 0, 20),
+		Position = UDim2.new(0, 10, 1, -25),
+		BackgroundColor3 = t1.Info,
+		Text = "COPY ALL",
+		TextColor3 = t1.TextWhite,
+		Font = t1.FontBold,
+		TextSize = 10
+	}, Frame12)
+	v18("UICorner", {}, TextButton16)
+	TextButton17 = v18("TextButton", {
+		Size = UDim2.new(0, 75, 0, 44),
+		Position = UDim2.new(1, -80, 0, 3),
+		BackgroundColor3 = t1.Success,
+		Text = "START",
+		TextColor3 = t1.TextWhite,
+		Font = t1.FontBold,
+		TextSize = 12
+	}, Frame12)
+	v18("UICorner", {}, TextButton17)
+	TextButton18 = v18("TextButton", {
+		Size = UDim2.new(0, 14, 0, 14),
+		Position = UDim2.new(1, -190, 0, 30),
+		BackgroundColor3 = t1.BgButtonMedium,
+		Text = "",
+		TextColor3 = t1.TextWhite,
+		Font = t1.FontBold,
+		TextSize = 10
+	}, Frame12)
+	v18("UICorner", {}, TextButton18)
+	v18("TextLabel", {
+		Size = UDim2.new(0, 100, 0, 20),
+		Position = UDim2.new(1, -170, 0, 27),
+		BackgroundTransparency = 1,
+		Text = "Use swirled seed",
+		TextColor3 = t1.TextMuted,
+		Font = t1.FontBold,
+		TextSize = 10,
+		TextXAlignment = Enum.TextXAlignment.Left
+	}, Frame12)
+	v18("TextLabel", {
+		Size = UDim2.new(0, 50, 0, 20),
+		Position = UDim2.new(0, 120, 0, 5),
+		BackgroundTransparency = 1,
+		Text = "OFFSET:",
+		TextColor3 = Color3.new(0.7, 0.7, 0.7),
+		Font = t1.FontBold,
+		TextSize = 10,
+		TextXAlignment = Enum.TextXAlignment.Left
+	}, Frame12)
+	TextBox2 = v18("TextBox", {
+		Size = UDim2.new(0, 50, 0, 20),
+		Position = UDim2.new(0, 170, 0, 5),
+		BackgroundColor3 = t1.BgMain,
+		TextColor3 = t1.TextWhite,
+		Text = "0",
+		Font = t1.FontBold,
+		TextSize = 11
+	}, Frame12)
+	v18("UICorner", {}, TextBox2)
+	TextButton19 = v18("TextButton", {
+		Size = UDim2.new(0, 60, 0, 20),
+		Position = UDim2.new(0, 230, 0, 5),
+		BackgroundColor3 = t1.Success,
+		Text = "ZOOM IN",
+		TextColor3 = t1.TextWhite,
+		Font = t1.FontBold,
+		TextSize = 10
+	}, Frame12)
+	v18("UICorner", {}, TextButton19)
+	v708 = function(p98, p99, p100, p101, p102)
+		local Frame13 = v18("Frame", {
+			Size = UDim2.new(0, 110, 0, 40),
+			Position = p99,
+			BackgroundTransparency = 1
+		}, Frame)
+
+		v18("TextLabel", {
+			Size = UDim2.new(1, 0, 0, 15),
+			BackgroundTransparency = 1,
+			Text = p98,
+			TextColor3 = Color3.fromRGB(110, 110, 110),
+			Font = t1.FontReg,
+			TextSize = 9
+		}, Frame13)
+
+		local Frame14 = v18("Frame", {
+			Size = UDim2.new(1, 0, 0, 22),
+			Position = UDim2.new(0, 0, 0, 15),
+			BackgroundColor3 = t1.BgButtonDark
+		}, Frame13)
+
+		v18("UICorner", {}, Frame14)
+
+		local v742 = v18
+		local s4 = "TextButton"
+		local v744 = v742(s4, {
+			Size = UDim2.new(1, 0, 1, 0),
+			BackgroundTransparency = 1,
+			Text = p102 or p100[1],
+			TextColor3 = t1.TextWhite,
+			Font = t1.FontBold,
+			TextSize = 11
+		}, Frame14)
+		local Frame15 = v18("Frame", {
+			Size = UDim2.new(0, 110, 0, #p100 * 25),
+			BackgroundColor3 = t1.BgButtonMedium,
+			Visible = false,
+			ZIndex = 500
+		}, ScreenGui)
+
+		v18("UICorner", {}, Frame15)
+
+		local function v746()
+			Frame15.Position = UDim2.new(0, v744.AbsolutePosition.X, 0, v744.AbsolutePosition.Y + 25)
+		end
+
+		Frame:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
+			if Frame15.Visible then
+				v746()
+			end
+		end)
+
+		for i, v in ipairs(p100) do
+			v18("TextButton", {
+				Size = UDim2.new(1, 0, 0, 25),
+				Position = UDim2.new(0, 0, 0, (i - 1) * 25),
+				BackgroundTransparency = 1,
+				Text = v,
+				TextColor3 = t1.TextWhite,
+				Font = t1.FontReg,
+				TextSize = 10,
+				ZIndex = 501
+			}, Frame15).MouseButton1Click:Connect(function()
+				v744.Text = v
+				Frame15.Visible = false
+				p101(i, v)
+			end)
+		end
+
+		v744.MouseButton1Click:Connect(function()
+			if not Frame15.Visible then
+				v746()
+			end
+
+			Frame15.Visible = not Frame15.Visible
+		end)
+	end
+
+	local Frame13 = v18("Frame", {
+		Size = UDim2.new(0, 120, 0, 22),
+		Position = UDim2.new(1, -130, 0, 55),
+		BackgroundColor3 = t1.BgButtonDark
+	}, Frame)
+
+	v18("UICorner", {}, Frame13)
+	TextButton20 = v18("TextButton", {
+		Size = UDim2.new(0, 25, 1, 0),
+		BackgroundTransparency = 1,
+		Text = "<",
+		TextColor3 = t1.TextWhite
+	}, Frame13)
+	TextButton21 = v18("TextButton", {
+		Size = UDim2.new(0, 25, 1, 0),
+		Position = UDim2.new(1, -25, 0, 0),
+		BackgroundTransparency = 1,
+		Text = ">",
+		TextColor3 = t1.TextWhite
+	}, Frame13)
+	TextLabel2 = v18("TextLabel", {
+		Size = UDim2.new(1, -50, 1, 0),
+		Position = UDim2.new(0, 25, 0, 0),
+		BackgroundTransparency = 1,
+		TextColor3 = t1.TextWhite,
+		Text = "1",
+		Font = t1.FontBold,
+		TextSize = 11
+	}, Frame13)
+	TextButton22 = v18("TextButton", {
+		Size = UDim2.new(0, 14, 0, 14),
+		Position = UDim2.new(0, 130, 0, 59),
+		BackgroundColor3 = t1.BgButtonMedium,
+		Text = "",
+		TextColor3 = t1.TextWhite,
+		Font = t1.FontBold,
+		TextSize = 10
+	}, Frame)
+	v18("UICorner", {}, TextButton22)
+	v18("TextLabel", {
+		Size = UDim2.new(0, 60, 0, 20),
+		Position = UDim2.new(0, 150, 0, 56),
+		BackgroundTransparency = 1,
+		Text = "Show base",
+		TextColor3 = t1.TextMuted,
+		Font = t1.FontBold,
+		TextSize = 10,
+		TextXAlignment = Enum.TextXAlignment.Left
+	}, Frame)
+
+	local Frame14 = v18("Frame", {
+		Size = UDim2.new(0, 0, 0, 2),
+		Position = UDim2.new(0, 0, 1, -2),
+		BackgroundColor3 = Color3.new(0, 1, 0),
+		BorderSizePixel = 0,
+		Visible = false
+	}, Frame)
+	local TextLabel3 = v18("TextLabel", {
+		Size = UDim2.new(0, 100, 0, 15),
+		Position = UDim2.new(1, -110, 1, -20),
+		BackgroundTransparency = 1,
+		TextColor3 = Color3.new(0.5, 0.5, 0.5),
+		Font = t1.FontReg,
+		TextSize = 9,
+		Visible = false
+	}, Frame)
+
+	local function v752(p103, p104, p105)
+		v18("TextLabel", {
+			Size = UDim2.new(1, -10, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			TextColor3 = p104 or t1.TextHighlight,
+			Font = t1.FontReg,
+			TextSize = 12,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextWrapped = true,
+			Text = p103
+		}, p105)
+	end
+	local function v753(p106)
+		ScrollingFrame:ClearAllChildren()
+		t17 = {}
+
+		local u754
+
+		v19(function()
+			u754 = BeequipFile.FromData(p106)
+		end)
+
+		local typeDef = u754 and u754:GetTypeDef()
+
+		if not typeDef or not typeDef.Upgrades then
+			return
+		end
+
+		local t123 = {}
+		local t124 = {}
+
+		for _, upgrade in ipairs(typeDef.Upgrades) do
+			if upgrade.BeeStat then
+				local v760, v761 = v120(upgrade, false)
+
+				if not t124[v760] then
+					t124[v760] = true
+					table.insert(t123, {
+						key = v760,
+						disp = v761,
+						type = "Stat"
+					})
+				end
+			elseif upgrade.HiveBonusStat then
+				local v762, v763 = v120(upgrade, true)
+
+				if not t124[v762] then
+					t124[v762] = true
+					table.insert(t123, {
+						key = v762,
+						disp = v763,
+						type = "Hive"
+					})
+				end
+			elseif upgrade.BeeAbility then
+				local BeeAbility = upgrade.BeeAbility
+				local v765 = "A_" .. BeeAbility
+
+				if not t124[v765] then
+					t124[v765] = true
+					table.insert(t123, {
+						key = v765,
+						disp = "Ability: " .. BeeAbility,
+						type = "Ability"
+					})
+				end
+			elseif upgrade.BeeAbilityPool then
+				for _, v in ipairs(upgrade.BeeAbilityPool) do
+					local ability = v[1]
+					local v769 = "A_" .. ability
+
+					if not t124[v769] then
+						t124[v769] = true
+						table.insert(t123, {
+							key = v769,
+							disp = "Ability: " .. ability,
+							type = "Ability"
+						})
+					end
+				end
+			end
+		end
+
+		local t125 = {
+			Stat = 1,
+			Hive = 2,
+			Ability = 3
+		}
+
+		table.sort(t123, function(p107, p108)
+			if t125[p107.type] == t125[p108.type] then
+				return p107.disp < p108.disp
+			end
+
+			return t125[p107.type] < t125[p108.type]
+		end)
+
+		for i, v in ipairs(t123) do
+			local TextButton23 = v18("TextButton", {
+				Size = UDim2.new(1, -10, 0, 22),
+				Position = UDim2.new(0, 5, 0, (i - 1) * 24),
+				BackgroundColor3 = t1.BgButtonMedium,
+				Text = "  [ ] " .. v.disp,
+				TextColor3 = t1.TextMuted,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Font = t1.FontReg,
+				TextSize = 10,
+				TextTruncate = Enum.TextTruncate.AtEnd
+			}, ScrollingFrame)
+
+			v18("UICorner", {}, TextButton23)
+
+			local u774 = false
+
+			TextButton23.MouseButton1Click:Connect(function()
+				u774 = not u774
+
+				if u774 then
+					TextButton23.BackgroundColor3 = t1.Success
+					TextButton23.TextColor3 = t1.TextWhite
+					TextButton23.Text = "  [V] " .. v.disp
+					table.insert(t17, v)
+				else
+					TextButton23.BackgroundColor3 = t1.BgButtonMedium
+					TextButton23.TextColor3 = t1.TextMuted
+					TextButton23.Text = "  [ ] " .. v.disp
+
+					for i2, v2 in ipairs(t17) do
+						if v2.key == v.key then
+							table.remove(t17, i2)
+
+							break
+						end
+					end
+				end
+			end)
+		end
+	end
+
+	v713 = function()
+		local v777 = v118()
+
+		u115 = v119(v777)
+
+		if v777 then
+			local t126 = {}
+
+			for k, v in pairs(v777) do
+				t126[k] = v
+			end
+
+			local w = {}
+
+			if t126.W then
+				for _, v in ipairs(t126.W) do
+					table.insert(w, {
+						v[1],
+						v[2],
+						v[3]
+					})
+				end
+			end
+
+			t126.W = w
+			t18 = { t126 }
+		else
+			t18 = {}
+		end
+
+		t16 = {}
+
+		if TextLabel then
+			TextLabel.Text = "CHAIN: Empty"
+		end
+	end
+
+	local function v784(p109, p110)
+		for _, stat in ipairs(p110.Stats) do
+			table.insert(p109, stat)
+		end
+
+		if #p110.Abilities > 0 then
+			table.insert(p109, "\n[ABIL]")
+
+			for _, ability in ipairs(p110.Abilities) do
+				table.insert(p109, ability)
+			end
+		end
+
+		if #p110.HiveBonuses > 0 then
+			table.insert(p109, "\n[HIVE]")
+
+			for _, hiveBonuse in ipairs(p110.HiveBonuses) do
+				table.insert(p109, hiveBonuse)
+			end
+		end
+	end
+
+	v714 = function()
+		if u114 then
+			return
+		end
+
+		if #t18 == 0 then
+			v713()
+		end
+
+		local v791 = t18[#t18]
+
+		if v791 then
+			u114 = true
+
+			local v792 = v791
+
+			if u112 then
+				v792 = v20(v791)
+				v792.W = {}
+				v792.RC = 0
+				v792.S = v792.OS or v792.S
+			end
+
+			currentStats.Text = "CUR | Loading..."
+			v686.Text = "Running Math..."
+
+			if n5 == 1 then
+				v730.Text = "Calculating..."
+			end
+
+			if v791 ~= u110 then
+				v753(v791)
+				u110 = v791
+			end
+
+			local v793 = v792.W and #v792.W or 0
+
+			TextButton8.BackgroundColor3 = v793 < 5 and t1.Success or Color3.fromRGB(50, 50, 50)
+			TextButton9.Visible = #t18 > 1
+			task.spawn(function()
+				local ok, result = pcall(function()
+					local none = v121(v792, "None", 0)
+					local t127 = {}
+					local v798 = (v792.Q or 0) * 5
+					local RC = v792.RC or 0
+					local v800 = RC
+
+					if v792.W then
+						local _, v802 = v19(function()
+							return v122(v792)
+						end)
+
+						v800 += v802 or 0
+					end
+
+					local UC = v792.UC or 0
+
+					table.insert(t127, "Base offset: " .. tostring(RC))
+					table.insert(t127, "Offset after turp: " .. tostring(UC))
+					table.insert(t127, "Current offset: " .. tostring(v800))
+					table.insert(t127, "")
+					table.insert(t127, "-------------------------")
+					table.insert(t127, "")
+					table.insert(t127, "Potential: " .. string.format("%.3f", v798))
+					table.insert(t127, "")
+					table.insert(t127, "-------------------------")
+					table.insert(t127, "")
+					v784(t127, none)
+
+					local t128
+
+					if n5 == 1 then
+						local v805 = v121(v792, s3, n4)
+
+						t128 = {}
+						v784(t128, v805)
+					end
+
+					local v806 = v793 .. "/5"
+
+					if v793 > 0 then
+						local t129 = {}
+
+						for _, v in ipairs(v792.W) do
+							table.insert(t129, (t5[v[1]] or "?") .. ":" .. tostring(v[3]))
+						end
+
+						v806 ..= "\n<font size=\"9\" color=\"#787878\">(" .. table.concat(t129, ", ") .. ")</font>"
+					end
+
+					currentStats.Text = u112 and "CUR | BASE STATS" or "CUR | W: " .. v806
+					v686.Text = table.concat(t127, "\n")
+
+					if n5 == 1 then
+						prediction.Text = "PRED [" .. s3 .. "]"
+						v730.Text = table.concat(t128, "\n")
+					end
+				end)
+
+				if not ok then
+					v686.Text = "Error in Sub-place: " .. tostring(result)
+
+					if n5 == 1 then
+						v730.Text = "Calculation Failed"
+					end
+				end
+
+				u114 = false
+			end)
+		else
+			currentStats.Text = "CUR | Empty"
+			v686.Text = "No beequip found at " .. t2[n2] .. " #" .. n3
+			prediction.Text = "PRED | Empty"
+			v730.Text = "---"
+			ScrollingFrame:ClearAllChildren()
+			t17 = {}
+			u110 = nil
+			TextButton8.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+			TextButton9.Visible = false
+		end
+	end
+
+	local function v810(p111, p112, p113, p114)
+		p111.Text = p112
+		p111.BackgroundColor3 = t1.Success
+		task.wait(1)
+		p111.Text = p113
+		p111.BackgroundColor3 = p114
+	end
+
+	v715 = function()
+		local v811 = t18[#t18]
+
+		if not v811 then
+			return
+		end
+
+		local v812 = "\nSimulating Wax: " .. s3 .. "\n\n"
+		local v813 = ("=== SINGLE PREDICTS DUMP ===\nBase Item Index: " .. tostring(n3) .. v812) .. "=== CURRENT STATS ===\n\n" .. string.gsub(currentStats.Text, "<.->", "") .. "\n------------------------- \n\n" .. string.gsub(v686.Text, "<.->", "") .. "\n\n=== PREDICTIONS ===\n"
+
+		for i = 1, 32 do
+			local v815 = v121(v811, s3, i)
+			local t130 = {}
+
+			for _, stat in ipairs(v815.Stats) do
+				table.insert(t130, stat)
+			end
+
+			if #v815.Abilities > 0 then
+				table.insert(t130, "[ABIL]")
+
+				for _, ability in ipairs(v815.Abilities) do
+					table.insert(t130, ability)
+				end
+			end
+
+			if #v815.HiveBonuses > 0 then
+				table.insert(t130, "[HIVE]")
+
+				for _, hiveBonuse in ipairs(v815.HiveBonuses) do
+					table.insert(t130, hiveBonuse)
+				end
+			end
+
+			v813 ..= "[Offset " .. string.format("%02d", i) .. "]  " .. table.concat(t130, "  |  ") .. "\n"
+		end
+
+		v16(v813)
+		v810(TextButton10, "COPIED!", "COPY ALL (32)", t1.Info)
+	end
+	v716 = function()
+		local v823 = ("=== BATCH MATCHES ===\nWax Chain: " .. (#t16 > 0 and table.concat(t16, " > ") or "Empty") .. "\n\n") .. "=== CURRENT STATS ===\n\n" .. string.gsub(currentStats.Text, "<.->", "") .. "\n------------------------- \n\n" .. string.gsub(v686.Text, "<.->", "") .. "\n\n=== MATCHED PREDICTIONS ===\n"
+
+		for _, child in ipairs(ScrollingFrame2:GetChildren()) do
+			if child:IsA("TextLabel") and child.Text ~= "" and child.Text ~= "Running Prediction..." then
+				v823 ..= child.Text .. "\n"
+			end
+		end
+
+		v16(v823)
+		v810(TextButton14, "COPIED!", "COPY", t1.Info)
+	end
+	v717 = function()
+		local v826 = ("=== EXPLORER RESULTS ===\nBase Item Index: " .. tostring(n3) .. "\nSimulating Wax: " .. s3 .. " \nSteps: " .. (tonumber(TextBox3.Text) or 150) .. "\n\n") .. "=== CURRENT STATS ===\n\n" .. string.gsub(currentStats.Text, "<.->", "") .. "\n------------------------- \n\n" .. string.gsub(v686.Text, "<.->", "") .. "\n\n=== UPGRADES ===\n"
+
+		for _, child in ipairs(ScrollingFrame3:GetChildren()) do
+			if child:IsA("TextLabel") and child.Text ~= "" and child.Text ~= "Running Explorer Simulation..." then
+				v826 ..= child.Text .. "\n"
+			end
+		end
+
+		v16(v826)
+		v810(TextButton16, "COPIED!", "COPY ALL", t1.Info)
+	end
+	v718 = function()
+		local v829 = t18[#t18]
+
+		if v829 then
+			if #t16 ~= 0 and not u108 then
+				u108 = true
+				Frame14.Visible = true
+				TextLabel3.Visible = true
+				ScrollingFrame2:ClearAllChildren()
+				v18("UIListLayout", {
+					Padding = UDim.new(0, 5)
+				}, ScrollingFrame2)
+				v752("Running Prediction...", Color3.new(0.5, 1, 0.5), ScrollingFrame2)
+				task.spawn(function()
+					v123(v829, t16, t17, function(p115, p116)
+						TextLabel3.Text = p115 .. "/" .. p116
+						Frame14.Size = UDim2.new(p115 / p116, 0, 1, 0)
+					end, function(p117, p118, p119, p120, p121)
+						ScrollingFrame2:ClearAllChildren()
+						v18("UIListLayout", {
+							Padding = UDim.new(0, 5)
+						}, ScrollingFrame2)
+
+						if not p117 then
+							warn("Batch Error: ", p118)
+						end
+
+						v752("Total predicts --> " .. p120, Color3.new(0.6, 1, 0.6), ScrollingFrame2)
+						v752("", t1.TextWhite, ScrollingFrame2)
+
+						if next(p121) ~= nil then
+							v752("--- INDIVIDUAL CHANCES ---", t1.Info, ScrollingFrame2)
+
+							local t131 = {}
+
+							for k, v in pairs(p121) do
+								table.insert(t131, {
+									k,
+									v
+								})
+							end
+
+							table.sort(t131, function(p122, p123)
+								return p122[2] > p123[2]
+							end)
+
+							for _, v in ipairs(t131) do
+								v752(v[1] .. ": " .. string.format("%.1f", v[2] / p120 * 100) .. "%", t1.TextHighlight, ScrollingFrame2)
+							end
+
+							v752("", t1.TextWhite, ScrollingFrame2)
+							v752("--- COMBINATIONS ---", t1.Info, ScrollingFrame2)
+						end
+
+						local t132 = {}
+
+						for k, v in pairs(p119) do
+							t132[#t132 + 1] = {
+								k,
+								v
+							}
+						end
+
+						table.sort(t132, function(p124, p125)
+							return p124[2] > p125[2]
+						end)
+
+						if #t132 == 0 then
+							v752("No matches found.", t1.Danger, ScrollingFrame2)
+						else
+							for i = 1, #t132 do
+								local v839 = t132[i]
+
+								v752("[" .. v839[1] .. "]\nFound: " .. v839[2] .. " (" .. string.format("%.1f", v839[2] / p120 * 100) .. "%)", t1.TextHighlight, ScrollingFrame2)
+								v752("", t1.TextWhite, ScrollingFrame2)
+							end
+						end
+
+						u108 = false
+						Frame14.Visible = false
+						TextLabel3.Visible = false
+					end)
+				end)
+
+				return
+			end
+		end
+	end
+	v719 = function()
+		local v840 = t18[#t18]
+
+		if not v840 or u108 then
+			return
+		end
+
+		local v841 = tonumber(TextBox3.Text) or 150
+
+		u108 = true
+		Frame14.Visible = true
+		TextLabel3.Visible = true
+		ScrollingFrame3:ClearAllChildren()
+		v18("UIListLayout", {
+			Padding = UDim.new(0, 5)
+		}, ScrollingFrame3)
+		v752("Running Explorer Simulation...", Color3.new(0.5, 1, 0.5), ScrollingFrame3)
+		task.spawn(function()
+			v124(v840, v841, s3, u111, t17, function(p126, p127)
+				TextLabel3.Text = p126 .. "/" .. p127
+				Frame14.Size = UDim2.new(p126 / p127, 0, 1, 0)
+			end, function(p128, p129, p130, p131, p132)
+				ScrollingFrame3:ClearAllChildren()
+				v18("UIListLayout", {
+					Padding = UDim.new(0, 5)
+				}, ScrollingFrame3)
+
+				if not p131 then
+					warn("Explorer Error: ", p132)
+					v752("Error: " .. tostring(p132), t1.Danger, ScrollingFrame3)
+				elseif p129 then
+					for _, v in ipairs(p128) do
+						v752("[Offset: " .. v.offset .. "]", Color3.new(0.6, 1, 0.6), ScrollingFrame3)
+
+						for _, upgrade in ipairs(v.upgrades) do
+							v752("  " .. upgrade, t1.TextHighlight, ScrollingFrame3)
+						end
+
+						v752("", t1.TextWhite, ScrollingFrame3)
+					end
+				else
+					v752("No matches found in " .. p130 .. " steps.", t1.Danger, ScrollingFrame3)
+				end
+
+				u108 = false
+				Frame14.Visible = false
+				TextLabel3.Visible = false
+			end)
+		end)
+	end
+
+	
+end
+
+do
+	local u1047 = false
+	local t162 = {}
+	local u1049
+	local t163 = {}
+	local t164 = {}
+
+	local function v1052(p170)
+		local v1053 = t163[p170]
+
+		if v1053 then
+			return v1053
+		end
+
+		local t165 = {
+			name = tostring(p170),
+			icon = ""
+		}
+		local ok, result = pcall(function()
+			local BeequipTypes = v99().BeequipTypes
+
+			return BeequipTypes.Types and BeequipTypes.Types[p170] or BeequipTypes.Get and BeequipTypes.Get(p170) or BeequipTypes[p170]
+		end)
+
+		if ok and type(result) == "table" then
+			t165.name = result.DisplayName or result.Name or t165.name
+			t165.icon = result.Icon or ""
+			t163[p170] = t165
+		end
+
+		return t165
+	end
+	local function v1058(p171)
+		local v1059 = t164[p171]
+
+		if v1059 then
+			return v1059
+		end
+
+		local ok, result = pcall(function()
+			return v99().WaxTypes.TypeByID[p171].Icon
+		end)
+
+		if not ok or not result then
+			return ""
+		end
+
+		t164[p171] = result
+
+		return result
+	end
+
+	local Frame6 = v18("Frame", {
+		Size = UDim2.new(0, 110, 0, 40),
+		Position = UDim2.new(0, 10, 0, 40),
+		BackgroundTransparency = 1
+	}, Frame)
+
+	v18("TextLabel", {
+		Size = UDim2.new(0, 82, 0, 15),
+		BackgroundTransparency = 1,
+		Text = "SOURCE",
+		TextColor3 = Color3.fromRGB(110, 110, 110),
+		Font = t1.FontReg,
+		TextSize = 9
+	}, Frame6)
+
+	local TextButton23 = v18("TextButton", {
+		Size = UDim2.new(0, 82, 0, 22),
+		Position = UDim2.new(0, 0, 0, 15),
+		BackgroundColor3 = t1.BgButtonDark,
+		Text = t2[n1],
+		TextColor3 = t1.TextWhite,
+		Font = t1.FontBold,
+		TextSize = 11
+	}, Frame6)
+
+	v18("UICorner", {}, TextButton23)
+
+	local TextButton24 = v18("TextButton", {
+		Size = UDim2.new(0, 25, 0, 22),
+		Position = UDim2.new(0, 85, 0, 15),
+		BackgroundColor3 = t1.BgButtonDark,
+		Text = "▼",
+		TextColor3 = t1.TextWhite,
+		Font = t1.FontBold,
+		TextSize = 9
+	}, Frame6)
+
+	v18("UICorner", {}, TextButton24)
+
+	local Frame7 = v18("Frame", {
+		Size = UDim2.new(0, 110, 0, #t2 * 25),
+		BackgroundColor3 = t1.BgButtonMedium,
+		Visible = false,
+		ZIndex = 500
+	}, ScreenGui)
+
+	v18("UICorner", {}, Frame7)
+
+	local function v1066()
+		Frame7.Position = UDim2.new(0, TextButton23.AbsolutePosition.X, 0, TextButton23.AbsolutePosition.Y + 25)
+	end
+
+	Frame:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
+		if Frame7.Visible then
+			v1066()
+		end
+	end)
+	TextButton24.MouseButton1Click:Connect(function()
+		if not Frame7.Visible then
+			v1066()
+		end
+
+		Frame7.Visible = not Frame7.Visible
+	end)
+
+	local Frame8 = v18("Frame", {
+		Size = UDim2.new(0, 244, 0, 450),
+		BackgroundColor3 = t1.BgMain,
+		Visible = false,
+		Active = true,
+		ClipsDescendants = true
+	}, ScreenGui)
+
+	v18("UICorner", {}, Frame8)
+
+	local TextLabel3 = v18("TextLabel", {
+		Size = UDim2.new(1, -40, 0, 28),
+		Position = UDim2.new(0, 10, 0, 0),
+		BackgroundTransparency = 1,
+		Text = "BEEQUIPS",
+		TextColor3 = Color3.fromRGB(150, 255, 150),
+		Font = t1.FontBold,
+		TextSize = 12,
+		TextXAlignment = Enum.TextXAlignment.Left
+	}, Frame8)
+	local TextButton25 = v18("TextButton", {
+		Size = UDim2.new(0, 28, 0, 28),
+		Position = UDim2.new(1, -28, 0, 0),
+		BackgroundTransparency = 1,
+		Text = "X",
+		TextColor3 = t1.Danger,
+		Font = t1.FontBold,
+		TextSize = 13
+	}, Frame8)
+	local ScrollingFrame = v18("ScrollingFrame", {
+		Size = UDim2.new(1, -8, 1, -34),
+		Position = UDim2.new(0, 4, 0, 30),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 3,
+		CanvasSize = UDim2.new(0, 0, 0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y
+	}, Frame8)
+
+	v18("UIGridLayout", {
+		CellSize = UDim2.new(0, 230, 0, 64),
+		CellPadding = UDim2.new(0, 6, 0, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder
+	}, ScrollingFrame)
+	v18("UIPadding", {
+		PaddingTop = UDim.new(0, 3),
+		PaddingLeft = UDim.new(0, 3),
+		PaddingRight = UDim.new(0, 3)
+	}, ScrollingFrame)
+
+	local TextButton26 = v18("TextButton", {
+		Size = UDim2.new(0, 15, 0, 15),
+		Position = UDim2.new(1, -15, 1, -15),
+		BackgroundTransparency = 1,
+		Text = "◢",
+		TextColor3 = t1.TextMuted,
+		Font = t1.FontReg,
+		TextSize = 12,
+		ZIndex = 100
+	}, Frame8)
+	local UIStroke = v18("UIStroke", {
+		Color = Color3.fromRGB(90, 220, 90),
+		Thickness = 2,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Enabled = false
+	}, Frame8)
+	local t166 = {
+		minW = 244,
+		gap = 6,
+		snap = 40,
+		w = 244,
+		dock = "left",
+		side = "left"
+	}
+
+	local function v1074(p172)
+		if p172 == "left" then
+			TextButton26.Position = UDim2.new(0, 0, 1, -15)
+			TextButton26.Text = "◣"
+		else
+			TextButton26.Position = UDim2.new(1, -15, 1, -15)
+			TextButton26.Text = "◢"
+		end
+	end
+	local function v1075()
+		if t166.dock then
+			if not u113 then
+				local CurrentCamera = workspace.CurrentCamera
+				local ViewportSize = CurrentCamera and CurrentCamera.ViewportSize or Vector2.new(1920, 1080)
+				local AbsolutePosition = Frame.AbsolutePosition
+				local AbsoluteSize2 = Frame.AbsoluteSize
+				local dock = t166.dock
+				local v1081
+
+				if dock == "left" then
+					v1081 = AbsolutePosition.X - t166.w - t166.gap
+
+					if v1081 < 0 then
+						dock = "right"
+					end
+				end
+
+				if dock == "right" then
+					v1081 = math.min(AbsolutePosition.X + AbsoluteSize2.X + t166.gap, math.max(0, ViewportSize.X - t166.w))
+				end
+
+				t166.side = dock
+				v1074(dock)
+				Frame8.Position = UDim2.new(0, v1081, 0, AbsolutePosition.Y)
+				Frame8.Size = UDim2.new(0, t166.w, 0, AbsoluteSize2.Y)
+
+				return
+			end
+		end
+	end
+
+	Frame:GetPropertyChangedSignal("AbsolutePosition"):Connect(v1075)
+	Frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(v1075)
+
+	local u1082 = false
+	local vector3 = Vector3.zero
+	local vector2 = Vector2.zero
+
+	TextButton26.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			u1082 = true
+			vector3 = input.Position
+			vector2 = Vector2.new(t166.w, Frame8.AbsoluteSize.Y)
+
+			return
+		elseif input.UserInputType == Enum.UserInputType.Touch then
+			u1082 = true
+			vector3 = input.Position
+			vector2 = Vector2.new(t166.w, Frame8.AbsoluteSize.Y)
+		end
+	end)
+	table.insert(t121, UserInputService.InputChanged:Connect(function(input)
+		if u1082 and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local v1085 = input.Position - vector3
+
+			if t166.dock then
+				t166.w = math.max(t166.minW, vector2.X + (t166.side == "left" and -v1085.X or v1085.X))
+				v1075()
+			else
+				t166.w = math.max(t166.minW, vector2.X + v1085.X)
+				Frame8.Size = UDim2.new(0, t166.w, 0, math.max(150, vector2.Y + v1085.Y))
+			end
+		end
+	end))
+	table.insert(t121, UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			u1082 = false
+		end
+	end))
+
+	local u1086 = false
+	local vector32 = Vector3.zero
+	local vector22 = Vector2.zero
+	local u1089
+
+	local function v1090(p173, p174)
+		local AbsolutePosition = Frame.AbsolutePosition
+		local AbsoluteSize2 = Frame.AbsoluteSize
+		local Y = Frame8.AbsoluteSize.Y
+
+		if p174 < AbsolutePosition.Y + AbsoluteSize2.Y then
+			if AbsolutePosition.Y < p174 + Y then
+				if math.abs(p173 + t166.w - AbsolutePosition.X) <= t166.snap then
+					return "left"
+				end
+
+				if math.abs(p173 - (AbsolutePosition.X + AbsoluteSize2.X)) <= t166.snap then
+					return "right"
+				end
+
+				return nil
+			end
+		end
+
+		return nil
+	end
+
+	TextLabel3.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			u1086 = true
+			vector32 = input.Position
+			vector22 = Frame8.AbsolutePosition
+			u1089 = nil
+		end
+	end)
+	table.insert(t121, UserInputService.InputChanged:Connect(function(input)
+		if u1086 and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local v1094 = input.Position - vector32
+
+			if t166.dock then
+				if v1094.Magnitude < 4 then
+					return
+				end
+
+				t166.dock = nil
+				v1074("right")
+			end
+
+			local v1095 = vector22.X + v1094.X
+			local v1096 = vector22.Y + v1094.Y
+
+			Frame8.Position = UDim2.new(0, v1095, 0, v1096)
+			u1089 = v1090(v1095, v1096)
+			UIStroke.Enabled = u1089 ~= nil
+		end
+	end))
+	table.insert(t121, UserInputService.InputEnded:Connect(function(input)
+		if (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) and u1086 then
+			u1086 = false
+			UIStroke.Enabled = false
+
+			if u1089 then
+				t166.dock = u1089
+				u1089 = nil
+				v1075()
+			end
+		end
+	end))
+
+	local function v1097()
+		local v1098 = t2[n2]
+
+		for k, v in pairs(t162) do
+			v.stroke.Enabled = u1049 == v1098 and k == n3
+		end
+	end
+	local function v1101(p175)
+		n2 = n1
+		n3 = p175
+		v713()
+		v714()
+		v1097()
+	end
+	local function v1102(p176)
+		local TextButton27 = v18("TextButton", {
+			Name = "Card" .. p176,
+			BackgroundColor3 = t1.BgButtonMedium,
+			Text = "",
+			LayoutOrder = p176
+		}, ScrollingFrame)
+
+		v18("UICorner", {
+			CornerRadius = UDim.new(0, 6)
+		}, TextButton27)
+
+		local UIStroke2 = v18("UIStroke", {
+			Color = Color3.fromRGB(90, 220, 90),
+			Thickness = 2,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Enabled = false
+		}, TextButton27)
+		local ImageLabel = v18("ImageLabel", {
+			Size = UDim2.new(0, 56, 0, 56),
+			Position = UDim2.new(0, 4, 0, 4),
+			BackgroundColor3 = t1.BgButtonDark,
+			ScaleType = Enum.ScaleType.Fit,
+			Image = ""
+		}, TextButton27)
+
+		v18("UICorner", {
+			CornerRadius = UDim.new(0, 6)
+		}, ImageLabel)
+
+		local TextLabel4 = v18("TextLabel", {
+			Size = UDim2.new(1, -70, 0, 16),
+			Position = UDim2.new(0, 66, 0, 3),
+			BackgroundTransparency = 1,
+			Text = "",
+			TextColor3 = t1.TextWhite,
+			Font = t1.FontBold,
+			TextSize = 11,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd
+		}, TextButton27)
+		local TextLabel5 = v18("TextLabel", {
+			Size = UDim2.new(1, -70, 0, 13),
+			Position = UDim2.new(0, 66, 0, 19),
+			BackgroundTransparency = 1,
+			Text = "",
+			TextColor3 = t1.TextMuted,
+			Font = t1.FontReg,
+			TextSize = 10,
+			TextXAlignment = Enum.TextXAlignment.Left
+		}, TextButton27)
+		local t167 = {}
+
+		for i = 1, 5 do
+			local Frame9 = v18("Frame", {
+				Size = UDim2.new(0, 27, 0, 27),
+				Position = UDim2.new(0, 66 + (i - 1) * 33.25, 0, 33),
+				BackgroundColor3 = t1.BgButtonLight
+			}, TextButton27)
+
+			v18("UICorner", {
+				CornerRadius = UDim.new(0, 4)
+			}, Frame9)
+
+			local v1111 = v18
+
+			t167[i] = {
+				wax = v18("ImageLabel", {
+					Size = UDim2.new(1, 0, 1, 0),
+					BackgroundTransparency = 1,
+					Visible = false
+				}, Frame9),
+				status = v1111("ImageLabel", {
+					Size = UDim2.new(0, 13, 0, 13),
+					Position = UDim2.new(1, -13, 1, -13),
+					BackgroundTransparency = 1,
+					Visible = false,
+					ZIndex = 2
+				}, Frame9)
+			}
+		end
+
+		TextButton27.MouseButton1Click:Connect(function()
+			v1101(p176)
+		end)
+
+		return {
+			frame = TextButton27,
+			stroke = UIStroke2,
+			icon = ImageLabel,
+			name = TextLabel4,
+			pot = TextLabel5,
+			slots = t167,
+			sig = nil
+		}
+	end
+	local function v1112(p177, p178)
+		local v1113 = v1052(p178.T)
+
+		p177.name.Text = v1113.name
+		p177.icon.Image = v1113.icon
+		p177.pot.Text = string.format("%.2f potential", (tonumber(p178.Q) or 0) * 5)
+
+		for i = 1, 5 do
+			local W = p178.W and p178.W[i]
+			local v1116 = p177.slots[i]
+
+			if W then
+				v1116.wax.Image = v1058(W[1])
+				v1116.wax.Visible = true
+				v1116.status.Image = W[2] and "http://www.roblox.com/asset/?id=4919148038" or "http://www.roblox.com/asset/?id=96646826"
+
+				local status = v1116.status
+				local color3 = W[2] and Color3.fromRGB(90, 220, 90)
+
+				status.ImageColor3 = color3 or Color3.new(1, 1, 1)
+				v1116.status.Visible = true
+			else
+				v1116.wax.Visible = false
+				v1116.status.Visible = false
+			end
+		end
+	end
+	local function v1119(p179)
+		if not u1047 then
+			return
+		end
+
+		if u108 and not p179 then
+			return
+		end
+
+		local v1120 = t2[n1]
+		local a_0_, A_0_, E_0_
+
+		if u1049 ~= v1120 then
+			local v1124, v1125, v1126 = pairs(t162)
+
+			for _, v in v1124, v1125, v1126 do
+				v.frame:Destroy()
+			end
+
+			a_0_ = a_0
+			A_0_ = A_0
+			E_0_ = E_0
+			t162 = {}
+			u1049 = v1120
+		end
+
+		local n38 = 0
+		local n39 = 1
+		local v1131 = v116()
+		local v1132, pcall_, v1134, v1135, v1136, v1137, v1138, v1139
+
+		if n39 <= v1131 then
+			v1132 = n39
+			pcall_ = pcall
+			v1134 = v117
+			v1135 = v1120
+
+			while true do
+				v1136, v1137 = pcall_(v1134, v1135, v1132)
+
+				if not v1136 or type(v1137) ~= "table" then
+					v1137 = nil
+				end
+
+				v1138 = t162[v1132]
+
+				if v1137 then
+					n38 += 1
+
+					if not v1138 then
+						v1138 = v1102(v1132)
+						t162[v1132] = v1138
+					end
+
+					v1139 = v119(v1137)
+
+					if v1138.sig ~= v1139 then
+						v1112(v1138, v1137)
+						v1138.sig = v1139
+					end
+				elseif v1138 then
+					v1138.frame:Destroy()
+					t162[v1132] = nil
+				end
+
+				a_0_ += E_0_
+
+				if not (E_0_ <= 0) then
+					if a_0_ <= A_0_ then
+						v1132 = a_0_
+						pcall_ = pcall
+						v1134 = v117
+						v1135 = v1120
+
+						continue
+					end
+				elseif a_0_ >= A_0_ then
+					v1132 = a_0_
+					pcall_ = pcall
+					v1134 = v117
+					v1135 = v1120
+
+					continue
+				end
+
+				break
+			end
+		end
+
+		v1097()
+		TextLabel3.Text = "BEEQUIPS | " .. v1120 .. " (" .. n38 .. ")"
+	end
+	local function v1140(p180)
+		u1047 = p180
+		Frame8.Visible = p180
+
+		local BgButtonLight = p180 and t1.BgButtonLight
+
+		TextButton23.BackgroundColor3 = BgButtonLight or t1.BgButtonDark
+
+		if p180 then
+			v1075()
+			v1119(true)
+		end
+	end
+
+	TextButton23.MouseButton1Click:Connect(function()
+		v1140(not u1047)
+	end)
+	TextButton25.MouseButton1Click:Connect(function()
+		v1140(false)
+	end)
+
+	local function v1142(p181)
+		n1 = p181
+		TextButton23.Text = t2[p181]
+		Frame7.Visible = false
+		v1119(true)
+	end
+
+	for i, v in ipairs(t2) do
+		v18("TextButton", {
+			Size = UDim2.new(1, 0, 0, 25),
+			Position = UDim2.new(0, 0, 0, (i - 1) * 25),
+			BackgroundTransparency = 1,
+			Text = v,
+			TextColor3 = t1.TextWhite,
+			Font = t1.FontReg,
+			TextSize = 10,
+			ZIndex = 501
+		}, Frame7).MouseButton1Click:Connect(function()
+			v1142(i)
+		end)
+	end
+
+	task.spawn(function()
+		while ScreenGui.Parent do
+			task.wait(0.5)
+
+			if u1047 and not u108 then
+				pcall(v1119)
+			end
+		end
+	end)
+end
+
+do
+	v708("WAX", UDim2.new(1, -250, 0, 40), t3, function(p182, p183)
+		s3 = p183
+		v714()
+	end, s3)
+end
+
+do
+	TextButton2.MouseButton1Click:Connect(function()
+		for _, v in ipairs(t121) do
+			if v then
+				v:Disconnect()
+			end
+		end
+
+		table.clear(t121)
+		ScreenGui:Destroy()
+	end)
+end
+
+TextButton20.MouseButton1Click:Connect(function()
+	local v1147 = n4 > 1 and n4 - 1
+
+	n4 = v1147 or 32
+	TextLabel2.Text = tostring(n4)
+	v714()
+end)
+TextButton21.MouseButton1Click:Connect(function()
+	n4 = n4 < 32 and n4 + 1 or 1
+	TextLabel2.Text = tostring(n4)
+	v714()
+end)
+
+do
+	local function v1148(p184, p185)
+		local Success = p185 and t1.Success
+
+		p184.BackgroundColor3 = Success or t1.BgButtonMedium
+		p184.Text = p185 and "V" or ""
+	end
+
+	TextButton22.MouseButton1Click:Connect(function()
+		u112 = not u112
+		v1148(TextButton22, u112)
+		v714()
+	end)
+	TextButton18.MouseButton1Click:Connect(function()
+		u111 = not u111
+		v1148(TextButton18, u111)
+	end)
+end
+
+TextButton8.MouseButton1Click:Connect(function()
+	if #t18 == 0 then
+		return
+	end
+
+	local v1150 = t18[#t18]
+
+	if (v1150.W and #v1150.W or 0) >= 5 then
+		return
+	end
+
+	local t168 = {}
+
+	for k, v in pairs(v1150) do
+		t168[k] = v
+	end
+
+	local w = {}
+
+	if v1150.W then
+		for _, v in ipairs(v1150.W) do
+			table.insert(w, {
+				v[1],
+				v[2],
+				v[3]
+			})
+		end
+	end
+
+	table.insert(w, {
+		t4[s3],
+		true,
+		n4
+	})
+	t168.W = w
+	table.insert(t18, t168)
+	v714()
+end)
+TextButton9.MouseButton1Click:Connect(function()
+	if #t18 > 1 then
+		table.remove(t18)
+		v714()
+	end
+end)
+TextButton19.MouseButton1Click:Connect(function()
+	if #t18 == 0 then
+		return
+	end
+
+	local rc = tonumber(TextBox2.Text)
+
+	if not rc then
+		TextBox2.Text = "ERR"
+		task.wait(1)
+		TextBox2.Text = "0"
+
+		return
+	end
+
+	local v1158 = v20(t18[#t18])
+
+	v1158.RC = rc
+	v1158.W = {}
+
+	if u111 then
+		v1158.S = v1158.S or v1158.OS
+	else
+		v1158.S = v1158.OS or v1158.S
+	end
+
+	table.insert(t18, v1158)
+	v714()
+end)
+TextButton10.MouseButton1Click:Connect(v715)
+TextButton14.MouseButton1Click:Connect(v716)
+TextButton16.MouseButton1Click:Connect(v717)
+
+do
+	TextButton11.MouseButton1Click:Connect(function()
+		local v1159 = t18[#t18]
+
+		if (v1159 and v1159.W and #v1159.W or 0) + #t16 < 5 then
+			table.insert(t16, s3)
+			TextLabel.Text = "CHAIN: " .. table.concat(t16, ">")
+		end
+	end)
+end
+
+TextButton12.MouseButton1Click:Connect(function()
+	if #t16 > 0 then
+		table.remove(t16, #t16)
+	end
+
+	TextLabel.Text = #t16 > 0 and "CHAIN: " .. table.concat(t16, ">") or "CHAIN: Empty"
+end)
+
+do
+	TextButton13.MouseButton1Click:Connect(function()
+		t16 = {}
+		TextLabel.Text = "CHAIN: Empty"
+	end)
+end
+
+TextButton3.MouseButton1Click:Connect(function()
+	n5 = 1
+	Frame2.Visible = true
+	Frame3.Visible = false
+	Frame4.Visible = false
+	Frame5.Visible = false
+	TextButton3.BackgroundColor3 = t1.BgButtonLight
+	TextButton3.TextColor3 = t1.TextWhite
+	TextButton4.BackgroundColor3 = t1.BgButtonDark
+	TextButton4.TextColor3 = t1.TextDarkMuted
+
+	if v27 then
+		TextButton5.BackgroundColor3 = t1.BgButtonDark
+		TextButton5.TextColor3 = t1.TextDarkMuted
+	end
+end)
+
+do
+	TextButton4.MouseButton1Click:Connect(function()
+		n5 = 2
+		Frame2.Visible = false
+		Frame3.Visible = true
+		Frame4.Visible = true
+		Frame5.Visible = false
+		TextButton4.BackgroundColor3 = t1.BgButtonLight
+		TextButton4.TextColor3 = t1.TextWhite
+		TextButton3.BackgroundColor3 = t1.BgButtonDark
+		TextButton3.TextColor3 = t1.TextDarkMuted
+
+		if v27 then
+			TextButton5.BackgroundColor3 = t1.BgButtonDark
+			TextButton5.TextColor3 = t1.TextDarkMuted
+		end
+	end)
+end
+
+TextButton5.MouseButton1Click:Connect(function()
+	if not v27 then
+		return
+	end
+
+	n5 = 3
+	Frame2.Visible = false
+	Frame3.Visible = true
+	Frame4.Visible = false
+	Frame5.Visible = true
+	TextButton5.BackgroundColor3 = t1.BgButtonLight
+	TextButton5.TextColor3 = t1.TextWhite
+	TextButton3.BackgroundColor3 = t1.BgButtonDark
+	TextButton3.TextColor3 = t1.TextDarkMuted
+	TextButton4.BackgroundColor3 = t1.BgButtonDark
+	TextButton4.TextColor3 = t1.TextDarkMuted
+end)
+
+do
+	TextButton6.MouseButton1Click:Connect(function()
+		local v1160 = t18[#t18]
+
+		if not v1160 then
+			TextButton6.Text = "NO BEEQUIP"
+			task.wait(1)
+			TextButton6.Text = "COPY DATA"
+
+			return
+		end
+
+		local v1161 = v25(v1160)
+
+		if v1161 then
+			if setclipboard_ then
+				v16(v1161)
+				TextButton6.Text = "COPIED!"
+			else
+				TextBox.Text = v1161
+				TextButton6.Text = "IN BOX!"
+			end
+		else
+			TextButton6.Text = "ERR EXPORT"
+		end
+
+		task.wait(1.2)
+		TextButton6.Text = "COPY DATA"
+	end)
+end
+
+TextButton7.MouseButton1Click:Connect(function()
+	local v1162, v1163 = v26(TextBox.Text)
+
+	if not v1162 then
+		TextButton7.BackgroundColor3 = t1.Danger
+		TextButton7.Text = string.upper(v1163)
+		task.wait(1.5)
+		TextButton7.BackgroundColor3 = t1.Info
+		TextButton7.Text = "IMPORT"
+
+		return
+	end
+
+	table.clear(t18)
+	table.insert(t18, v1163)
+	v714()
+	TextButton7.BackgroundColor3 = t1.Success
+	TextButton7.Text = "IMPORTED!"
+	TextBox.Text = ""
+	task.wait(1.2)
+	TextButton7.BackgroundColor3 = t1.Info
+	TextButton7.Text = "IMPORT"
+end)
+TextButton15.MouseButton1Click:Connect(v718)
+TextButton17.MouseButton1Click:Connect(v719)
+
+do
+	task.spawn(function()
+		while ScreenGui.Parent do
+			task.wait(1)
+
+			if t2[n2] ~= "Trade" then
+				if not u108 and not u114 then
+					local exitTo
+
+					repeat
+						local ok, result = pcall(v118)
+
+						if ok and v119(result) ~= u115 then
+							v713()
+							v714()
+						end
+
+						exitTo = nil
+
+						while ScreenGui.Parent do
+							task.wait(1)
+
+							if t2[n2] ~= "Trade" and not u108 and not u114 then
+								exitTo = 1
+
+								break
+							end
+						end
+					until exitTo ~= 1
+
+					return
+				end
+			end
+		end
+	end)
+end
+
+v713()
+v714()
+
+]=======]
+				local WaxPredict = config.AddFolder("Wax Predict")
+				WaxPredict.AddLabel("Inspect beequip stats and simulate wax outcome predictions in the predictor panel.")
+				WaxPredict.AddLabel("This section runs calculations only; no wax is applied and no beequips are discarded.")
+				WaxPredict.AddButton("Open Wax Predictor", function()
+					if type(loadstring) ~= "function" then logger.warn("Wax Predict needs loadstring support."); return end
+					local compiled, runner, compileError = pcall(function() return loadstring(waxPredictSource, "@wax-predict.lua") end)
+					if not compiled or type(runner) ~= "function" then logger.warn("Wax Predict compile failed:", compileError or runner); return end
+					task.spawn(function()
+						local ok, err = pcall(runner)
+						if not ok then logger.warn("Wax Predict failed:", err) end
+					end)
+				end, 120)
 				local Movement = config.AddFolder("Movement")
                 Movement.AddSwitch("Anti-Slide Movement", nil, "vars", "antislide", {Tooltip="Damp grounded sideways drift and overshoot during walking."})
 				local Settings = config.AddFolder("Settings", true)

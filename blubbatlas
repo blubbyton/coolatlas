@@ -316,7 +316,6 @@ local cfg = {
 		flowers = false,
 		balloons = false,
 		textures = false,
-		decorations = false,
 		norender = false,
 		players = false,
 		bssui = false,
@@ -68549,18 +68548,9 @@ end
 		logger.log("Auto Anomalies: waiting 2 hours" .. (reason and (" (" .. reason .. ")") or ""))
 	end
 
-	local function shapeInText(text)
-		local normalized = string.lower(text or "")
-		if normalized:find("sunflower beam", 1, true) then return "Sunflower Beams" end
-		if normalized:find("bramble", 1, true) then return "Brambles" end
-		if normalized:find("bamboo shoot", 1, true) then return "Bamboo Shoots" end
-		return nil
-	end
-
-	local function switchRuneShapeOnce(currentText)
+	local function switchRuneOnce()
 		local playerGui = localPlayer:FindFirstChild("PlayerGui")
 		if not playerGui then return false end
-		local currentShape = shapeInText(currentText)
 		for _, item in ipairs(playerGui:GetDescendants()) do
 			if item:IsA("TextButton") and item.Active then
 				local node, visible = item, true
@@ -68569,13 +68559,15 @@ end
 					if node:IsA("ScreenGui") and not node.Enabled then visible = false; break end
 					node = node.Parent
 				end
-				local shape = visible and shapeInText(item.Text) or nil
-				if shape and shape ~= currentShape then
+				local label = visible and string.lower((item.Text or "") .. " " .. item.Name) or ""
+				local hasSwitchVerb = label:find("switch", 1, true) or label:find("change", 1, true) or label:find("select", 1, true) or label:find("swap", 1, true)
+				local hasRuneTarget = label:find("rune", 1, true) or label:find("combo", 1, true)
+				if hasSwitchVerb and hasRuneTarget then
 					local ok = pcall(function() item:Activate() end)
 					if ok then
 						cfg.toys.anomalyswitchuntil = os.time() + 7200
 						saveConfig()
-						logger.log("Auto Anomalies: switched rune once to " .. shape)
+						logger.log("Auto Anomalies: switched the rune/combo once")
 						return true
 					end
 				end
@@ -68663,14 +68655,7 @@ end
 				return
 			end
 
-			local shapeText = (prompt and prompt.ObjectText or "") .. " " .. promptPart.Name
-			local ancestor = promptPart.Parent
-			for _ = 1, 4 do
-				if not ancestor or ancestor == workspace then break end
-				shapeText ..= " " .. ancestor.Name
-				ancestor = ancestor.Parent
-			end
-			if switchRuneShapeOnce(shapeText) then
+			if switchRuneOnce() then
 				switched = true
 				task.wait(0.75)
 			else
@@ -71006,9 +70991,10 @@ which bees and get all 3 targets if
 				local whitelistDropdown = nil
 				Toys.AddSwitch("Auto Toys", nil, "toys", "enabled")
 				controls["Auto Anomalies"] = anomaliesFolder.AddSwitch("Auto Anomalies", nil, "toys", "autoanomalies", {
-					Tooltip = "While Auto Farm runs, get within 2.5 studs and press E only when the prompt says Activate the rune. On failure, try one alternate visible rune shape, then wait 2 hours. Successful activation also waits 2 hours.",
+					Tooltip = "While Auto Farm runs, get within 2.5 studs and press E only when the prompt says Activate the rune. Activation needs a matching hive-combo shape. If the first attempt fails, use one explicit visible rune/combo switch control, re-approach and retry once, then wait 2 hours. Successful activation also waits 2 hours.",
 				})
-				anomaliesFolder.AddLabel("Auto Farm must be running. Attempts stay close to the rune; activation and failed one-switch attempts wait 2 hours. The setting starts off.")
+				anomaliesFolder.AddLabel("Auto Farm must be running. Attempts stay within 2.5 studs. A matching hive-combo shape is required; Rune Shards are not spent. The setting starts off.")
+				anomaliesFolder.AddLabel("The wiki describes Sunflower Beams, Bamboo Shoots, and Rosebud Brambles as separate field events. This switch handles rune activation; it does not automate each event's minigame steps.")
 
 				Toys.AddSwitch("Allow Gather Interrupt", function(n)
 					if conversionsSlider then
@@ -77717,312 +77703,7 @@ Are you sure you want to enable it?]])
 					end
 				end)
 
-				antiLagFolder.AddSwitch("Destroy Decorations", function(n)
-					if n then
-						local n = workspace:FindFirstChild("Amulets")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("Shell Amulets")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("Stickbug Amulets")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("BallArrowFolder")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("BoostBalls")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("Campsite")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("ClassicMinigame")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("Cubs")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("Faces")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("FieldDecos")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("Frame")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("Frogs")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("Goo")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("Paths")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("Invisible Walls")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("Leaderboards")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("Territories")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("TheGamesEvent")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("TheGames_WideBanners")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("Bee Bear Hive")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("Noob Bear")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("OnettNPC")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("Pro Bear")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("Top Bear")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("BuckoAtHQ")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("RileyAtHQ")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("Honey")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("Lion")
-
-						if n then
-							n:Destroy()
-						end
-
-						local n = workspace:FindFirstChild("Map")
-
-						if n then
-							local L = n:FindFirstChild("Fences")
-
-							if L then
-								n.Fences:Destroy()
-							end
-						end
-
-						local n = workspace:FindFirstChild("HiveDeco")
-
-						if n then
-							local L = n:FindFirstChild("HiveModels")
-
-							if L then
-								L:Destroy()
-							end
-
-							local L = n:FindFirstChild("StickerCanvases")
-
-							if L then
-								L:Destroy()
-							end
-						end
-
-						local n = workspace:FindFirstChild("HivePlatforms")
-
-						if n then
-							for L, L in ipairs(n:GetChildren()) do
-								for n, n in ipairs(L:GetChildren()) do
-									if n.Name == "Platform" then
-										n.CanCollide = false
-									elseif n.Name ~= "Hive" and n.Name ~= "PlayerRef" then
-										n:Destroy()
-									end
-								end
-							end
-						end
-
-						local n = workspace:FindFirstChild("Decorations")
-
-						if n then
-							local L = n:FindFirstChild("Misc")
-
-							if L then
-								for y, y in ipairs(L:GetChildren()) do
-									if string.find(y.Name, "Blue Flower") or y.Name == "Bamboo" or y.Name == "Bush" or y.Name == "Mushroom" then
-										y:Destroy()
-									end
-								end
-							end
-
-							local L = n:FindFirstChild("35ZoneCave")
-
-							if L then
-								L:Destroy()
-							end
-
-							local L = n:FindFirstChild("BubbleWandChimney")
-
-							if L then
-								L:Destroy()
-							end
-
-							local L = n:FindFirstChild("TreatBooth")
-
-							if L then
-								L:Destroy()
-							end
-
-							local L = n:FindFirstChild("Coconut Field")
-
-							if L then
-								L:Destroy()
-							end
-
-							local L = n:FindFirstChild("Pepper Patch")
-
-							if L then
-								L:Destroy()
-							end
-
-							local L = n:FindFirstChild("Pine Tree")
-
-							if L then
-								L:Destroy()
-							end
-
-							local L = n:FindFirstChild("SpiderCave")
-
-							if L then
-								L:Destroy()
-							end
-
-							local L = n:FindFirstChild("Petal Shop")
-
-							if L then
-								L:Destroy()
-							end
-
-							local L = n:FindFirstChild("JumpGames")
-
-							if L then
-								L:Destroy()
-							end
-
-							local L = n:FindFirstChild("PEggMaze")
-
-							if L then
-								L:Destroy()
-							end
-
-							for L, L in ipairs(n:GetChildren()) do
-								if string.find(L.Name, "Dandelion") or string.find(L.Name, "Clover") or string.find(L.Name, "Rose") or string.find(L.Name, "Sign") or string.find(L.Name, "Glider") or L.Name == "ShopWord" then
-									L:Destroy()
-								end
-							end
-						end
-
-						for n, n in ipairs(workspace:GetChildren()) do
-							if n.ClassName == "Part" and n.CollisionGroup == "BoostBallBarrier" then
-								n:Destroy()
-							end
-						end
-
-						for n, n in ipairs(removelinks) do
-							pathNodes[n] = nil
-							pathLinks[n] = nil
-
-							for O, O in pairs(pathLinks) do
-								O[n] = nil
-							end
-						end
-					end
-				end, "antilag", "decorations")
+				
 
 				destroyTexturesSwitch.Set(cfg.antilag.textures)
 

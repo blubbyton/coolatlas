@@ -55139,7 +55139,8 @@ end
 											local questTask = quest.Tasks[k]
 											local entry = {}
 
-											if not (questTask.Type ~= "Collect Tokens" or not string.find(questTask.Tag, "Planter")) then
+											if type(questTask) ~= "table" then continue end
+											if questTask.Type == "Collect Tokens" and type(questTask.Tag) == "string" and string.find(questTask.Tag, "Planter", 1, true) then
 												entry.Type = "Planter Tokens"
 											elseif questTask.Type ~= "Collect Items" or questTask.Source ~= "Planter" then
 												if questTask.Type == "Collect Nectar" then
@@ -55391,7 +55392,8 @@ end
 												local questTask = quest.Tasks[k]
 												local entry = {}
 
-												if not (questTask.Type ~= "Collect Tokens" or not string.find(questTask.Tag, "Planter")) then
+												if type(questTask) ~= "table" then continue end
+												if questTask.Type == "Collect Tokens" and type(questTask.Tag) == "string" and string.find(questTask.Tag, "Planter", 1, true) then
 													entry.Type = "Planter Tokens"
 												elseif questTask.Type ~= "Collect Items" or questTask.Source ~= "Planter" then
 													if questTask.Type == "Collect Nectar" then

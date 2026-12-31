@@ -67892,7 +67892,17 @@ do
  function p:AtHive()
   if not state.hive then self:Status("Claim a hive first");return false end
   local pos=localPlayer.SpawnPos.Value.Position
-  if distanceTo(pos,true)>9 then goTo(pos,"Progression: Hive") end
+   if distanceTo(pos,true)>9 then
+    local arrived=pcall(goTo,pos,"Progression: Hive")
+    if not arrived and not state.stop and not state.routeWalking then
+     arrived=state.walking and state.walking:Traverse(pos,true,9)
+    end
+    if not arrived then
+     self.nextAction=os.clock()+5
+     self:Status("Hive route blocked; retrying")
+     return false
+    end
+   end
   return not state.stop and distanceTo(pos,true)<=9
  end
  function p:CellAction(cell,item,amount,jellySession)

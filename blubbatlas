@@ -54989,15 +54989,14 @@ end
 
 			for i = 1, 2 do
 				if findPlanter(planterData.name) then
-					local prompt=input:pressActivateButton()
-					if not prompt or not string.find(string.lower(prompt),"harvest",1,true) then
-						logger.warn("Planter harvest prompt not ready for",planterData.name)
+					if distanceTo(planterData.position,true)>8 then
+						walkTo(planterData.position,true,6)
+					end
+					if distanceTo(planterData.position,true)>8 then
+						logger.warn("Planter is still out of collect range",planterData.name)
 						error("return",0)
 					end
-					-- Read the prompt above to make sure E is aimed at the planter,
-					-- then send the actual key press before the collect event.
-					input:pressActivateButton(true,true)
-					task.wait(0.1)
+					-- The planter collect event is the harvest action; no prompt key is required.
 					gameApi:Event("PlanterModelCollect", actorID)
 					local now = os.clock()
 

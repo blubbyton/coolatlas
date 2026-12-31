@@ -198,6 +198,7 @@ local cfg = {
 		antislide = true,
 		jumpshortcuts = false,
 		cannon = true,
+		glidertravel = false,
 	},
 	autofarm = {
 		enabled = false,
@@ -7856,6 +7857,49 @@ end
 
 local useToyAt
 
+local function ownsCannonGlider()
+	local character = localPlayer.Character
+	if character and character:FindFirstChild("Glider") then return true end
+	local ok, data = pcall(function() return gameApi:Cache() end)
+	if not ok or type(data) ~= "table" or type(data.Parachutes) ~= "table" then return false end
+	for key, item in pairs(data.Parachutes) do
+		if key == "Glider" or item == "Glider" then return true end
+	end
+	return false
+end
+
+local function glideAfterCannon(toyName)
+	if not cfg.vars.glidertravel or not ownsCannonGlider()
+		or (toyName ~= "Red Cannon" and toyName ~= "Blue Cannon" and toyName ~= "Yellow Cannon") then return end
+	local character = localPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not root or not humanoid then return end
+	state.cannonGliderGeneration = (state.cannonGliderGeneration or 0) + 1
+	local generation = state.cannonGliderGeneration
+	local launchHeight = root.Position.Y
+	task.spawn(function()
+		local started, peak, rising = os.clock(), launchHeight, false
+		while os.clock() - started < 10 and generation == state.cannonGliderGeneration
+			and character == localPlayer.Character and root.Parent and humanoid.Health > 0 and cfg.vars.glidertravel do
+			if character:FindFirstChild("Glider") then return end
+			local velocity = root.AssemblyLinearVelocity
+			local altitude = root.Position.Y - launchHeight
+			if velocity.Magnitude > 18 or humanoid:GetState() == Enum.HumanoidStateType.Freefall then rising = true end
+			if rising and altitude > 5 then
+				peak = math.max(peak, root.Position.Y)
+				if velocity.Y <= 0.5 and peak - launchHeight > 5 then
+					input.prepareInput()
+					input.pressKey(Enum.KeyCode.Space, true)
+					if state.dev then state.dev:Record("Cannon Glider", toyName .. " launch apex") end
+					return
+				end
+			end
+			RunService.Heartbeat:Wait()
+		end
+	end)
+end
+
 useToyAt = function(toyName, expectedPrompt, retried)
 	local toy = workspace.Toys[toyName]
 
@@ -7871,6 +7915,9 @@ useToyAt = function(toyName, expectedPrompt, retried)
 		controls["Use Closest Cannons"].Set(false)
 		error("return", 0)
 	else
+		if toyName == "Red Cannon" or toyName == "Blue Cannon" or toyName == "Yellow Cannon" then
+			glideAfterCannon(toyName)
+		end
 		secureCall(gameApi.Toys, localPlayer, toy)
 		task.wait(toyName == "Red Cannon" and 0.1 or 1)
 	end
@@ -77110,6 +77157,7 @@ v714()
 				cannonSwitch = Movement.AddSwitch("Use Closest Cannons", function(n)
 					setCannonPaths(n)
 				end, "vars", "cannon", {Tooltip="Use available red, blue, and yellow cannon links, choosing a low-cost cannon route to each destination."})
+				Movement.AddSwitch("Glide After Cannon", nil, "vars", "glidertravel", {Tooltip="Deploy the glider near the apex after a Red, Blue, or Yellow Cannon launch. Ordinary walking jumps never deploy it."})
 				setCannonPaths(cfg.vars.cannon)
 
 				jumpSwitch = Movement.AddSwitch("Use Jump Shortcuts", function(n)

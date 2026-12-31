@@ -7736,6 +7736,55 @@ do
   end
   return true
  end
+ function walking:TentSurfaceAt(position)
+  local params=RaycastParams.new()
+  params.FilterType=Enum.RaycastFilterType.Exclude
+  params.FilterDescendantsInstances=localPlayer.Character and {localPlayer.Character} or {}
+  params.RespectCanCollide=true
+  local hit=workspace:Raycast(position+Vector3.new(0,4,0),Vector3.new(0,-14,0),params)
+  if not hit then return nil end
+  local instance=hit.Instance
+  while instance and instance~=workspace do
+   local name=string.lower(instance.Name)
+   if string.find(name,"tent",1,true) or string.find(name,"roof",1,true) or string.find(name,"awning",1,true) then
+    return instance,hit
+   end
+   instance=instance.Parent
+  end
+  return nil
+ end
+ function walking:TentExitPoint(surface,root)
+  local boxCFrame,size
+  if surface:IsA("BasePart") then
+   boxCFrame,size=surface.CFrame,surface.Size
+  elseif surface:IsA("Model") then
+   local ok,cframe,bounds=pcall(function() return surface:GetBoundingBox() end)
+   if ok then boxCFrame,size=cframe,bounds end
+  end
+  if not boxCFrame or not size then return nil end
+  local center=boxCFrame.Position
+  local halfX,halfZ=math.max(size.X*0.5,3),math.max(size.Z*0.5,3)
+  local params=RaycastParams.new()
+  params.FilterType=Enum.RaycastFilterType.Exclude
+  params.FilterDescendantsInstances=localPlayer.Character and {localPlayer.Character} or {}
+  params.RespectCanCollide=true
+  local best,bestDistance=nil,math.huge
+  for angle=0,345,15 do
+   local radians=math.rad(angle)
+   local dx,dz=math.cos(radians),math.sin(radians)
+   local xExit=math.abs(dx)>0.01 and halfX/math.abs(dx) or math.huge
+   local zExit=math.abs(dz)>0.01 and halfZ/math.abs(dz) or math.huge
+   local sample=center+Vector3.new(dx,0,dz)*(math.min(xExit,zExit)+7)
+   local hit=workspace:Raycast(sample+Vector3.new(0,35,0),Vector3.new(0,-120,0),params)
+   if hit and hit.Normal.Y>0.55 and hit.Position.Y<root.Position.Y+1
+    and not self:TentSurfaceAt(hit.Position+Vector3.new(0,3,0)) then
+    local point=hit.Position+Vector3.new(0,3,0)
+    local distance=(point-root.Position).Magnitude
+    if distance<bestDistance then best,bestDistance=point,distance end
+   end
+  end
+  return best
+ end
  function walking:Plan(from,to)
   local ok,path=pcall(function()
     local result=getService("PathfindingService"):CreatePath({AgentRadius=2.5,AgentHeight=5.5,AgentCanJump=true,WaypointSpacing=4})
@@ -7744,6 +7793,9 @@ do
   end)
   if not ok or path.Status~=Enum.PathStatus.Success then return nil end
   local points=path:GetWaypoints()
+  for _,point in ipairs(points) do
+   if self:TentSurfaceAt(point.Position) then return nil end
+  end
   return #points>0 and points or nil
  end
  function walking:Near(root,point,radius)
@@ -7759,6 +7811,18 @@ do
  function walking:Traverse(target,timeout,range)
   local root,humanoid=self:Parts()
   if not self:Alive(root,humanoid) or state.stop or state.routeWalking then return false end
+  local currentTent=self:TentSurfaceAt(root.Position)
+  local targetTent=self:TentSurfaceAt(target)
+  local leavingTent=currentTent~=nil
+  if currentTent or targetTent then
+   local exit=self:TentExitPoint(currentTent or targetTent,root)
+   if exit then
+    target=exit
+    if state.dev then state.dev:Record("Walk recovery","Avoiding tent roof; taking ground route") end
+   elseif currentTent then
+    return false
+   end
+  end
   self:ClearField();self.generation+=1
   local session={generation=self.generation};self.active=session
   local now=os.clock()
@@ -7769,7 +7833,7 @@ do
   local progress,progressAt=root.Position,now
   local goalDistance,goalProgressAt=math.huge,now
   local route
-  if (target-root.Position).Magnitude>18 or not self:DirectPathClear(root.Position,target) then
+  if not leavingTent and ((target-root.Position).Magnitude>18 or not self:DirectPathClear(root.Position,target)) then
    route=self:Plan(root.Position,target)
     if not route then
      -- Planning can legitimately fail from a ledge or crowded spawn. Always

@@ -198,7 +198,6 @@ local cfg = {
 		antislide = true,
 		jumpshortcuts = false,
 		cannon = true,
-		glidertravel = false,
 	},
 	autofarm = {
 		enabled = false,
@@ -7696,7 +7695,6 @@ do
  end
  function walking:Cancel()
   self.generation+=1;self.active=nil
-  self.gliderGeneration=(self.gliderGeneration or 0)+1;self.gliderPending=false
   self:ClearField()
  end
  function walking:DirectPathClear(from,to)
@@ -7727,48 +7725,9 @@ do
   -- Native path points sit below the root; a point above an unscaled ledge is not reached yet.
   return self:Flat(delta).Magnitude<=radius and delta.Y<=2.5 and delta.Y>=-6
  end
- function walking:HasTravelGlider()
-  if not cfg.vars.glidertravel then return false end
-  local now=os.clock()
-  if self.gliderOwned~=nil and now<(self.gliderCheckUntil or 0) then return self.gliderOwned end
-  self.gliderCheckUntil=now+5
-  local ok,data=pcall(function() return gameApi:Cache() end)
-  self.gliderOwned=false
-  if ok and type(data)=="table" and type(data.Parachutes)=="table" then
-   for key,item in pairs(data.Parachutes) do
-    if key=="Glider" or item=="Glider" then self.gliderOwned=true;break end
-   end
-  end
-  return self.gliderOwned
- end
  function walking:Jump(humanoid)
   if humanoid.Sit or humanoid.PlatformStand or humanoid.FloorMaterial==Enum.Material.Air then return end
-  local character=localPlayer.Character
-  local root=character and character:FindFirstChild("HumanoidRootPart")
-  if not root then return end
   humanoid.Jump=true
-  if not self:HasTravelGlider() or self.gliderPending or character:FindFirstChild("Glider") then return end
-  self.gliderPending=true
-  self.gliderGeneration=(self.gliderGeneration or 0)+1
-  local generation=self.gliderGeneration
-  task.spawn(function()
-   local started=os.clock();local rose=false
-   while os.clock()-started<2.25 and generation==self.gliderGeneration and character==localPlayer.Character
-    and root.Parent and humanoid.Health>0 and not state.stop and not state.routeWalking do
-    local vertical=root.AssemblyLinearVelocity.Y
-    if vertical>1 then rose=true
-    elseif rose and vertical<=0.5 then
-     if not character:FindFirstChild("Glider") and cfg.vars.glidertravel then
-      input.prepareInput()
-      input.pressKey(Enum.KeyCode.Space,true)
-      if state.dev then state.dev:Record("Glider Travel","Opened near the jump apex") end
-     end
-     break
-    end
-    RunService.Heartbeat:Wait()
-   end
-   if generation==self.gliderGeneration then self.gliderPending=false end
-  end)
  end
  function walking:Traverse(target,timeout,range)
   local root,humanoid=self:Parts()
@@ -8173,21 +8132,6 @@ do
 		input.pressKey(Enum.KeyCode.Space)
 		getHumanoid():MoveTo(waypoint)
 		task.wait(3)
-		input.pressKey(Enum.KeyCode.Space)
-		getHumanoid():MoveTo(getRootPart().Position)
-		waitForLanding()
-	end
-
-	handlers.DiamondGlider = function(waypoint)
-		task.wait(0.3)
-		input.prepareInput()
-		input.pressKey(Enum.KeyCode.Space, true)
-		task.wait(0.3)
-		input.prepareInput()
-		input.pressKey(Enum.KeyCode.Space)
-		getHumanoid():MoveTo(waypoint)
-		task.wait(2.8)
-		input.prepareInput()
 		input.pressKey(Enum.KeyCode.Space)
 		getHumanoid():MoveTo(getRootPart().Position)
 		waitForLanding()
@@ -35478,7 +35422,7 @@ do
 		},
 		[3402] = {
 			[3401] = { bidirectional = true, label = "" },
-			[3403] = { bidirectional = false, label = "DiamondGlider" },
+			[3403] = { bidirectional = false, label = "" },
 		},
 		[3403] = {
 			[3404] = { bidirectional = true, label = "" },
@@ -77239,7 +77183,6 @@ v714()
 				cannonSwitch = Movement.AddSwitch("Use Closest Cannons", function(n)
 					setCannonPaths(n)
 				end, "vars", "cannon", {Tooltip="Use available red, blue, and yellow cannon links, choosing a low-cost cannon route to each destination."})
-				Movement.AddSwitch("Glider Travel", nil, "vars", "glidertravel", {Tooltip="With the Mountain Top Glider owned, deploy near the apex of walking jumps and steer toward the next route point."})
 				setCannonPaths(cfg.vars.cannon)
 
 				jumpSwitch = Movement.AddSwitch("Use Jump Shortcuts", function(n)

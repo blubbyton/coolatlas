@@ -6861,7 +6861,8 @@ end
 input.open = function(owner, menu, menuName, apiName, apiArg)
 	for i = 1, 2 do
 		if not menu.Visible then
-			owner:pressActivateButton()
+			local prompt=owner:pressActivateButton()
+			if prompt then owner:pressActivateButton(true,true) end
 			secureCall(gameApi[apiName], localPlayer, apiArg)
 			local now = os.clock()
 
@@ -7562,6 +7563,13 @@ local function findPath(from, to, useCannon, nodes, links)
 	local huge2 = math.huge
 	local nearestStartNode = nil
 	local nearestStartDistance = huge
+	local nearestGoalNode = nil
+	local nearestGoalDistance = huge
+	local motherBearAnchor=state.walking and state.walking:MotherBearAnchor()
+	local avoidMotherRoof=motherBearAnchor and Vector3.new(to.X-motherBearAnchor.X,0,to.Z-motherBearAnchor.Z).Magnitude>24
+	local function unsafeRoofNode(position)
+		return avoidMotherRoof and state.walking:IsMotherBearRoof(position,motherBearAnchor)
+	end
 	local includeList = {}
 	for _, name in ipairs({"Map", "Decorations", "Gates"}) do
 		local root = workspace:FindFirstChild(name)
@@ -7574,8 +7582,13 @@ local function findPath(from, to, useCannon, nodes, links)
 	raycastParams.RespectCanCollide = true
 
 	for k, nodePosition in pairs(nodePositions) do
+		if unsafeRoofNode(nodePosition) then continue end
 		local magnitude = (from - nodePosition).magnitude
 		local magnitude2 = (to - nodePosition).magnitude
+		if magnitude2 < nearestGoalDistance then
+			nearestGoalDistance=magnitude2
+			nearestGoalNode=k
+		end
 		if magnitude < nearestStartDistance then
 			nearestStartDistance = magnitude
 			nearestStartNode = k
@@ -7586,7 +7599,8 @@ local function findPath(from, to, useCannon, nodes, links)
 			startNode = k
 		end
 
-		if magnitude2 < huge2 then
+		local goalRay=nodePosition-to
+		if magnitude2 < huge2 and (magnitude2<10 or not workspace:Raycast(to,goalRay,raycastParams)) then
 			huge2 = magnitude2
 			goalNode = k
 		end
@@ -7596,6 +7610,7 @@ local function findPath(from, to, useCannon, nodes, links)
 	-- pathfinder find a safe route to it. Decorations are only raycast obstacles;
 	-- this route never removes or changes them.
 	startNode = startNode or nearestStartNode
+	goalNode = goalNode or nearestGoalNode
 
 	if not startNode or not goalNode then
 		return
@@ -7643,6 +7658,7 @@ local function findPath(from, to, useCannon, nodes, links)
 
 		for k, link in pairs(nodeLinks[currentNode]) do
 			local neighborPosition = nodePositions[k]
+			if unsafeRoofNode(neighborPosition) then continue end
 			local jumpLabel=link.label
 			local isJump=jumpLabel=="Jump" or jumpLabel=="Jump1" or jumpLabel=="MultiJump" or jumpLabel=="CoconutJump"
 			if isJump then
@@ -7785,6 +7801,38 @@ do
   end
   return best
  end
+ function walking:MotherBearAnchor()
+  local npcs=workspace:FindFirstChild("NPCs")
+  local mother=npcs and npcs:FindFirstChild("Mother Bear")
+  local platform=mother and mother:FindFirstChild("Platform")
+  return platform and platform:IsA("BasePart") and platform.Position or nil
+ end
+ function walking:IsMotherBearRoof(position,anchor)
+  anchor=anchor or self:MotherBearAnchor()
+  if not anchor then return false end
+  local horizontal=Vector3.new(position.X-anchor.X,0,position.Z-anchor.Z).Magnitude
+  return horizontal<=22 and position.Y>anchor.Y+5
+ end
+ function walking:MotherBearGroundExit(root)
+  local anchor=self:MotherBearAnchor()
+  if not anchor then return nil end
+  local params=RaycastParams.new()
+  params.FilterType=Enum.RaycastFilterType.Exclude
+  params.FilterDescendantsInstances=localPlayer.Character and {localPlayer.Character} or {}
+  params.RespectCanCollide=true
+  local best,bestDistance=nil,math.huge
+  for angle=0,345,15 do
+   local radians=math.rad(angle)
+   local sample=anchor+Vector3.new(math.cos(radians)*29,0,math.sin(radians)*29)
+   local hit=workspace:Raycast(sample+Vector3.new(0,35,0),Vector3.new(0,-120,0),params)
+   if hit and hit.Normal.Y>0.55 and hit.Position.Y<root.Position.Y-3 then
+    local point=hit.Position+Vector3.new(0,3,0)
+    local distance=(point-root.Position).Magnitude
+    if distance<bestDistance then best,bestDistance=point,distance end
+   end
+  end
+  return best
+ end
  function walking:Plan(from,to)
   local ok,path=pcall(function()
     local result=getService("PathfindingService"):CreatePath({AgentRadius=2.5,AgentHeight=5.5,AgentCanJump=true,WaypointSpacing=4})
@@ -7794,7 +7842,7 @@ do
   if not ok or path.Status~=Enum.PathStatus.Success then return nil end
   local points=path:GetWaypoints()
   for _,point in ipairs(points) do
-   if self:TentSurfaceAt(point.Position) then return nil end
+   if self:TentSurfaceAt(point.Position) or self:IsMotherBearRoof(point.Position) then return nil end
   end
   return #points>0 and points or nil
  end
@@ -7811,11 +7859,30 @@ do
  function walking:Traverse(target,timeout,range)
   local root,humanoid=self:Parts()
   if not self:Alive(root,humanoid) or state.stop or state.routeWalking then return false end
+  local requestOwner=coroutine.running() or "main"
+  local waitDeadline=os.clock()+90
+  while self.active and self.active.owner~=requestOwner and not state.stop do
+   local activeOwner=self.active.owner
+   if type(activeOwner)=="thread" and coroutine.status(activeOwner)=="dead" then
+    self.generation+=1;self.active=nil;self:ClearField()
+    if state.dev then state.dev:Record("Walk recovery","Released a canceled movement owner") end
+    break
+   end
+   if os.clock()>=waitDeadline then return false end
+   RunService.Heartbeat:Wait()
+   root,humanoid=self:Parts()
+   if not self:Alive(root,humanoid) then return false end
+  end
+  if state.stop or state.routeWalking then return false end
   local currentTent=self:TentSurfaceAt(root.Position)
   local targetTent=self:TentSurfaceAt(target)
-  local leavingTent=currentTent~=nil
-  if currentTent or targetTent then
-   local exit=self:TentExitPoint(currentTent or targetTent,root)
+  local currentMotherRoof=self:IsMotherBearRoof(root.Position)
+  local targetMotherRoof=self:IsMotherBearRoof(target)
+  local leavingTent=currentTent~=nil or currentMotherRoof
+  if currentTent or targetTent or currentMotherRoof or targetMotherRoof then
+   local exit
+   if currentMotherRoof or targetMotherRoof then exit=self:MotherBearGroundExit(root) end
+   if not exit then exit=self:TentExitPoint(currentTent or targetTent,root) end
    if exit then
     target=exit
     if state.dev then state.dev:Record("Walk recovery","Avoiding tent roof; taking ground route") end
@@ -7824,7 +7891,7 @@ do
    end
   end
   self:ClearField();self.generation+=1
-  local session={generation=self.generation};self.active=session
+  local session={generation=self.generation,owner=requestOwner};self.active=session
   local now=os.clock()
   local radius=range==0 and math.clamp(humanoid.WalkSpeed*0.08,1.5,4) or range or 5
   local limit=timeout==true and math.clamp(5+(target-root.Position).Magnitude/math.max(1,humanoid.WalkSpeed)*3,5,90)
@@ -54922,7 +54989,15 @@ end
 
 			for i = 1, 2 do
 				if findPlanter(planterData.name) then
-					input:pressActivateButton()
+					local prompt=input:pressActivateButton()
+					if not prompt or not string.find(string.lower(prompt),"harvest",1,true) then
+						logger.warn("Planter harvest prompt not ready for",planterData.name)
+						error("return",0)
+					end
+					-- Read the prompt above to make sure E is aimed at the planter,
+					-- then send the actual key press before the collect event.
+					input:pressActivateButton(true,true)
+					task.wait(0.1)
 					gameApi:Event("PlanterModelCollect", actorID)
 					local now = os.clock()
 
@@ -62578,6 +62653,8 @@ do
 						else
 							v134 += 1
 							goTo(OnettWithStickers.Platform.Position, label)
+							local prompt=input:pressActivateButton()
+							if prompt then input:pressActivateButton(true,true) end
 							secureCall(gameApi.NPCs, localPlayer, OnettWithStickers)
 							local now = os.clock()
 

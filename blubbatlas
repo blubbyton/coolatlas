@@ -1169,7 +1169,7 @@ local discord = {
 	},
 }
 
-local toyUse = { time = {} }
+local toyUse = { time = {}, retryAt = {}, busy = false }
 local inventory = { time = {} }
 
 local locations = {
@@ -8032,6 +8032,30 @@ do
 		end
 	end
 
+  local travelLock={owner=nil,depth=0,warningAt=0}
+  local function runTravelExclusive(label,callback)
+   local owner=coroutine.running() or "main"
+   local deadline=os.clock()+20
+   while travelLock.owner and travelLock.owner~=owner and not state.stop and os.clock()<deadline do
+    RunService.Heartbeat:Wait()
+   end
+   if state.stop then error("return",0) end
+   if travelLock.owner and travelLock.owner~=owner then
+    if os.clock()>=travelLock.warningAt then
+     travelLock.warningAt=os.clock()+5
+     logger.warn("Travel request skipped; another action still owns movement",label or "destination")
+    end
+    error("return",0)
+   end
+   travelLock.owner=owner
+   travelLock.depth+=1
+   local ok,result=pcall(callback)
+   travelLock.depth-=1
+   if travelLock.depth<=0 then travelLock.owner=nil;travelLock.depth=0 end
+   if not ok then error(result,0) end
+   return result
+  end
+
 	local function travelTo(to,stepLabel)
 		if getHumanoid().Health<=0 then error("return",0) end
 		waitForLanding()
@@ -8064,59 +8088,45 @@ do
 
 
 	goTo = function(target, label)
- if state.dev then state.dev:Record("Travel",label or tostring(target)) end
- if state.rbcCombat then state.rbcCombat.farmingTick=nil end
- if state.walking then state.walking:ClearField() end
-		if distanceTo(target) > 10 then
-			if not state.routeWalking then
-				state.stopface = true
-			else
-				error("return", 0)
-			end
-
-			if UserInputService.MouseIcon == "rbxasset://textures/MouseLockedCursor.png" then
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.LeftShift)
-			end
-
-			local ok,err=pcall(travelTo,target,label)
-			state.stopface=nil
-			if not ok then error(err,0) end
-
+		return runTravelExclusive(label,function()
+			if state.dev then state.dev:Record("Travel",label or tostring(target)) end
+			if state.rbcCombat then state.rbcCombat.farmingTick=nil end
+			if state.walking then state.walking:ClearField() end
 			if distanceTo(target) > 10 then
-				error("return", 0)
-			else
-				state.stopface = nil
+				if not state.routeWalking then state.stopface=true else error("return",0) end
+				if UserInputService.MouseIcon == "rbxasset://textures/MouseLockedCursor.png" then
+					input.prepareInput()
+					input.pressKey(Enum.KeyCode.LeftShift)
+				end
+				local ok,err=pcall(travelTo,target,label)
+				state.stopface=nil
+				if not ok then error(err,0) end
+				if distanceTo(target)>10 then error("return",0) end
+				state.stopface=nil
 			end
-		end
+		end)
 	end
 
 	goToField = function()
-		if getFieldAt(getRootPart().Position) ~= currentField then
-			if not state.routeWalking then
-				state.stopface = true
-			else
-				error("return", 0)
-			end
-
-			if UserInputService.MouseIcon == "rbxasset://textures/MouseLockedCursor.png" then
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.LeftShift)
-			end
-
-			local ok,err=pcall(travelTo,position + Vector3.new(0, 0, currentFieldName == "Coconut Field" and -10 or 0),currentFieldName)
-			state.stopface=nil
-			if not ok then error(err,0) end
-
+		return runTravelExclusive(currentFieldName,function()
 			if getFieldAt(getRootPart().Position) ~= currentField then
-				local field = getFieldAt(getRootPart().Position)
-				logger.warn("Failed to move to", currentFieldName)
-				logger.warn("Player field", field and field.Name or "nil")
-				error("return", 0)
-			else
-				state.stopface = nil
+				if not state.routeWalking then state.stopface=true else error("return",0) end
+				if UserInputService.MouseIcon == "rbxasset://textures/MouseLockedCursor.png" then
+					input.prepareInput()
+					input.pressKey(Enum.KeyCode.LeftShift)
+				end
+				local ok,err=pcall(travelTo,position + Vector3.new(0, 0, currentFieldName == "Coconut Field" and -10 or 0),currentFieldName)
+				state.stopface=nil
+				if not ok then error(err,0) end
+				if getFieldAt(getRootPart().Position) ~= currentField then
+					local field=getFieldAt(getRootPart().Position)
+					logger.warn("Failed to move to",currentFieldName)
+					logger.warn("Player field",field and field.Name or "nil")
+					error("return",0)
+				end
+				state.stopface=nil
 			end
-		end
+		end)
 	end
 
 	handlers["Pineapple Patch"] = function(waypoint)
@@ -45851,74 +45861,54 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 		end
 
 		useToyTimed = function(label)
-			local ok = not toyUse.time[label]
+			local now=os.clock()
+			if toyUse.busy or now<(toyUse.retryAt[label] or 0) then return false end
+			if toyUse.time[label] and now-toyUse.time[label]<300 then return false end
+			if cfg.toys.stackmethod=="Tickets" and not inventory:Has({Ticket=25}) then return false end
 
-			if not ok then
-				local lastUse = toyUse.time[label]
-				ok = not (os.clock() - lastUse < 300)
-			end
-
-			if ok then
-				if cfg.toys.stackmethod ~= "Tickets" or inventory:Has({ Ticket = 25 }) then
-					if cfg.toys.stackmethod ~= "Stickers" then
-						reportStatus(3)
-						logger.log("Doing Sticker Stacker")
-						goTo(workspace.Toys[label].Platform.Position, label)
-						toyUse.time[label] = os.clock()
-						gameApi:Event("StickerStackActivate", "Tickets")
-					else
-						local selectedCount = 0
-
-						if cfg.toys.stackselect then
-							for k in pairs(cfg.toys.stackselect) do
-								selectedCount += 1
-							end
-						end
-
-						if selectedCount == 0 then
-							controls["Auto Sticker Stacker"].Set(false)
-							ui.Notify("Auto Sticker Stacker", "No stickers selected")
-							return
-						end
-
-						local stickerFile = nil
-						local stickerName = nil
-						local donatableFiles = secureCall(gameApi.StickerStack.GetDonatableStickerFiles, gameApi:Cache())
-						if not donatableFiles then
-							toyUse.time[label] = os.clock()
-							return
-						end
-
-						for _, file in ipairs(donatableFiles) do
-							local typeName = secureCall(file.GetTypeName, file)
-
-							if typeName then
-								if not string.find(typeName, "Star Sign") then
-									if not string.find(typeName, "Cub Skin") then
-										if cfg.toys.stackselect[typeName] then
-											stickerName = typeName
-											stickerFile = file
-											break
-										end
-									end
-								end
-							end
-						end
-
-						if not stickerFile then
-							toyUse.time[label] = os.clock()
-							return
-						end
-						reportStatus(3)
-						logger.log("Doing Sticker Stacker (" .. stickerName .. ")")
-						goTo(workspace.Toys[label].Platform.Position, label)
-						toyUse.time[label] = os.clock()
-						gameApi:Event("StickerStackActivate", stickerFile)
-					end
-
-					return
+			local payload,description="Tickets","Doing Sticker Stacker"
+			if cfg.toys.stackmethod=="Stickers" then
+				local selectedCount=0
+				for _ in pairs(cfg.toys.stackselect or {}) do selectedCount+=1 end
+				if selectedCount==0 then
+					controls["Auto Sticker Stacker"].Set(false)
+					ui.Notify("Auto Sticker Stacker","No stickers selected")
+					return false
 				end
+				local donatableFiles=secureCall(gameApi.StickerStack.GetDonatableStickerFiles,gameApi:Cache())
+				local stickerFile,stickerName
+				for _,file in ipairs(donatableFiles or {}) do
+					local typeName=secureCall(file.GetTypeName,file)
+					if typeName and not string.find(typeName,"Star Sign") and not string.find(typeName,"Cub Skin") and cfg.toys.stackselect[typeName] then
+						stickerFile,stickerName=file,typeName
+						break
+					end
+				end
+				if not stickerFile then toyUse.retryAt[label]=now+30;return false end
+				payload,description=stickerFile,"Doing Sticker Stacker ("..stickerName..")"
 			end
+
+			-- Reserve one worker before travel; a blocked walk must not start a
+			-- second copy of this action on the next farm tick.
+			toyUse.busy=true
+			local ok,err=pcall(function()
+				reportStatus(3)
+				logger.log(description)
+				local toy=workspace.Toys:FindFirstChild(label)
+				local platform=toy and toy:FindFirstChild("Platform")
+				if not platform then error("return",0) end
+				goTo(platform.Position,label)
+				gameApi:Event("StickerStackActivate",payload)
+			end)
+			toyUse.busy=false
+			if ok then
+				toyUse.time[label]=os.clock()
+				toyUse.retryAt[label]=nil
+				return true
+			end
+			toyUse.retryAt[label]=os.clock()+60
+			logger.warn("Sticker Stacker paused; route blocked. Retry in 60 seconds.")
+			return false
 		end
 
 		local function discardStickers()

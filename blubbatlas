@@ -7720,7 +7720,7 @@ do
  end
  function walking:Plan(from,to)
   local ok,path=pcall(function()
-    local result=getService("PathfindingService"):CreatePath({AgentRadius=2.5,AgentHeight=5.5,AgentCanJump=false,WaypointSpacing=4})
+    local result=getService("PathfindingService"):CreatePath({AgentRadius=2.5,AgentHeight=5.5,AgentCanJump=true,WaypointSpacing=4})
    result:ComputeAsync(from,to)
    return result
   end)
@@ -7733,6 +7733,11 @@ do
   -- Native path points sit below the root; a point above an unscaled ledge is not reached yet.
   return self:Flat(delta).Magnitude<=radius and delta.Y<=2.5 and delta.Y>=-6
  end
+  function walking:Jump(humanoid)
+   if not humanoid or humanoid.Sit or humanoid.PlatformStand or humanoid.FloorMaterial==Enum.Material.Air then return false end
+   humanoid.Jump=true
+   return true
+  end
  function walking:Traverse(target,timeout,range)
   local root,humanoid=self:Parts()
   if not self:Alive(root,humanoid) or state.stop or state.routeWalking then return false end
@@ -7752,6 +7757,7 @@ do
   end
   local issued,goal,index=-math.huge,nil,1
   local replans=0
+   local attemptedJumps={}
   local function valid()
    return self.active==session and self.generation==session.generation and not state.stop and not state.routeWalking and self:Alive(root,humanoid)
   end
@@ -7777,28 +7783,40 @@ do
    end
    if (root.Position-progress).Magnitude>0.5 then progress,progressAt=root.Position,now end
    local stalled=math.max(now-progressAt,now-goalProgressAt)
-   if stalled>=1.25 and replans<2 then
-    replans+=1
-    local planned=self:Plan(root.Position,target)
-    if not valid() then return finish(false) end
-    if os.clock()>=deadline then return finish(false) end
-    if planned then route=planned;index=1;goal=nil
-    else
-     -- Briefly step around a snag, then resume the original goal.
-     local direction=self:Flat(target-root.Position)
-     if direction.Magnitude>0.1 then
-      local side=Vector3.new(-direction.Z,0,direction.X).Unit*(replans%2==1 and 4 or -4)
-      local point=root.Position+side
-      local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude;params.RespectCanCollide=true
-      params.FilterDescendantsInstances={localPlayer.Character}
-      if not workspace:Raycast(root.Position,side,params)
-       and workspace:Raycast(point+Vector3.new(0,3,0),Vector3.new(0,-12,0),params) then
-       route={{Position=point},{Position=target}};index=1;goal=nil
+    if stalled>=1.25 and replans<2 then
+     local waypoint=route and route[index]
+     local jumpKey=waypoint and waypoint.Action==Enum.PathWaypointAction.Jump
+      and string.format("%.1f,%.1f,%.1f",waypoint.Position.X,waypoint.Position.Y,waypoint.Position.Z)
+     local usedJump=jumpKey and not attemptedJumps[jumpKey] and self:Jump(humanoid)
+     local recoveryMessage
+     if usedJump then
+      attemptedJumps[jumpKey]=true
+      recoveryMessage="One path-required jump after a stall"
+     else
+      replans+=1
+      local planned=self:Plan(root.Position,target)
+      if not valid() then return finish(false) end
+      if os.clock()>=deadline then return finish(false) end
+      if planned then
+       route=planned;index=1;goal=nil
+       recoveryMessage="Following a new walking path"
+      else
+       recoveryMessage="Trying an alternate walking approach"
+       local direction=self:Flat(target-root.Position)
+       if direction.Magnitude>0.1 then
+        local side=Vector3.new(-direction.Z,0,direction.X).Unit*(replans%2==1 and 4 or -4)
+        local point=root.Position+side
+        local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude;params.RespectCanCollide=true
+        params.FilterDescendantsInstances={localPlayer.Character}
+        if not workspace:Raycast(root.Position,side,params)
+         and workspace:Raycast(point+Vector3.new(0,3,0),Vector3.new(0,-12,0),params) then
+         route={{Position=point},{Position=target}};index=1;goal=nil
+        end
+       end
       end
      end
-    end
-    progress,progressAt=root.Position,os.clock();goalProgressAt=progressAt
-    if state.dev then state.dev:Record("Walk recovery",planned and "Following a new walking path" or "Trying an alternate approach") end
+     progress,progressAt=root.Position,os.clock();goalProgressAt=progressAt
+     if state.dev then state.dev:Record("Walk recovery",recoveryMessage) end
    end
    RunService.Heartbeat:Wait()
   end
@@ -7835,6 +7853,10 @@ do
   local point=Vector3.new(waypoint.Position.X,route.root.Position.Y,waypoint.Position.Z)
   local mobs=options.rbc and combat:Mobs(currentField,route.root.Position) or {}
   if not combat:Safe(point,route.root.Position,currentField,mobs,nil,options) then self.fieldPath=nil;return false end
+   route.jumpAttempted=route.jumpAttempted or {}
+   if waypoint.Action==Enum.PathWaypointAction.Jump and not route.jumpAttempted[route.index]
+    and self:Flat(point-route.root.Position).Magnitude<=math.clamp(route.humanoid.WalkSpeed*0.12,3,8)
+    and self:Jump(route.humanoid) then route.jumpAttempted[route.index]=true end
   route.humanoid:MoveTo(point)
   combat.motionUntil=os.clock()+0.2
   combat:SetIntent("Recovering walking route",point,options)
@@ -7968,6 +7990,16 @@ local convertHoney, nightMemoryMatch
 do
 
 
+	local blockedRouteLogAt={}
+	local function warnBlockedRoute(message,label)
+		local key=tostring(message)..":"..tostring(label or "destination")
+		local now=os.clock()
+		if now>=(blockedRouteLogAt[key] or 0) then
+			blockedRouteLogAt[key]=now+5
+			logger.warn(message,label or "destination")
+		end
+	end
+
 	local function travelTo(to,stepLabel)
 		if getHumanoid().Health<=0 then error("return",0) end
 		waitForLanding()
@@ -7976,7 +8008,7 @@ do
 		if not path then
 			-- A missing graph link is not a reason to reset the character.
 			if state.walking:Traverse(to,true,5) then return end
-			logger.warn("Walking route blocked",stepLabel or "destination")
+			warnBlockedRoute("Walking route blocked",stepLabel)
 			error("return",0)
 		end
 		for _,waypoint in ipairs(path) do
@@ -7986,7 +8018,7 @@ do
 			else
 				if not state.walking:Traverse(waypoint.Position,true,4) then
      if state.walking:Traverse(to,true,5) then return end
-     logger.warn("Walking waypoint blocked",stepLabel or "destination")
+					warnBlockedRoute("Walking waypoint blocked",stepLabel)
 					error("return",0)
 				end
 			end
@@ -8010,7 +8042,9 @@ do
 				input.pressKey(Enum.KeyCode.LeftShift)
 			end
 
-			travelTo(target, label)
+			local ok,err=pcall(travelTo,target,label)
+			state.stopface=nil
+			if not ok then error(err,0) end
 
 			if distanceTo(target) > 10 then
 				error("return", 0)
@@ -8033,7 +8067,9 @@ do
 				input.pressKey(Enum.KeyCode.LeftShift)
 			end
 
-			travelTo(position + Vector3.new(0, 0, currentFieldName == "Coconut Field" and -10 or 0), currentFieldName)
+			local ok,err=pcall(travelTo,position + Vector3.new(0, 0, currentFieldName == "Coconut Field" and -10 or 0),currentFieldName)
+			state.stopface=nil
+			if not ok then error(err,0) end
 
 			if getFieldAt(getRootPart().Position) ~= currentField then
 				local field = getFieldAt(getRootPart().Position)

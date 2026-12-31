@@ -6543,7 +6543,6 @@ do
 			end))
 
 			connections:Add("blooms2", workspace.Happenings.PoppablePlants.ChildRemoved:Connect(function(child)
-                if state.rbcCombat then state.rbcCombat:RememberBloom(child) end
 				tracked.blooms[child] = nil
 			end))
 		end
@@ -47602,7 +47601,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					end
 				end
 
-				if not (not autofarm.farmblooms and not autofarm.farmpetals and not opts.petals) then
+				if not opts.skipPetals and not (not autofarm.farmblooms and not autofarm.farmpetals and not opts.petals) then
 					for k in pairs(tracked.petals) do
 						if not touchedMarks[k] then
 							if (not opts.ignorefield or getFieldAt(k.Position)) and (k.Name ~= true or k.ZoneName ~= currentFieldName) then
@@ -47711,7 +47710,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 					end
 				end
 
-				if not opts.blooms or not (not opts.origin and not opts.range and (not autofarm.autoscorchingstar or not buffs["Scorching Star Aura"])) then
+				if opts.skipBlooms or not opts.blooms or not (not opts.origin and not opts.range and (not autofarm.autoscorchingstar or not buffs["Scorching Star Aura"])) then
 					for k in pairs(tracked.tokenlink) do
 						if not state.rbcCombat:LinkAllowed(k) then continue end
 						if not opts.checkheight or math.abs(k.Position.Y - getRootPart().Position.Y) < 6 then
@@ -49041,7 +49040,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 							end
 						end
 
-						if not (not autofarm.farmblooms and not autofarm.farmpetals and not opts.petals) then
+						if not opts.skipPetals and not (not autofarm.farmblooms and not autofarm.farmpetals and not opts.petals) then
 							for k in pairs(tracked.petals) do
 								if not touchedMarks[k] then
 									if (not opts.ignorefield or getFieldAt(k.Position)) and (k.Name ~= true or k.ZoneName ~= currentFieldName) then
@@ -49150,7 +49149,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 							end
 						end
 
-						if not opts.blooms or not (not opts.origin and not opts.range and (not autofarm.autoscorchingstar or not buffs["Scorching Star Aura"])) then
+						if opts.skipBlooms or not opts.blooms or not (not opts.origin and not opts.range and (not autofarm.autoscorchingstar or not buffs["Scorching Star Aura"])) then
 							for k in pairs(tracked.tokenlink) do
 						if not state.rbcCombat:LinkAllowed(k) then continue end
 								if not opts.checkheight or math.abs(k.Position.Y - getRootPart().Position.Y) < 6 then
@@ -50493,7 +50492,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				end
 			end
 
-			if not (not autofarm.farmblooms and not autofarm.farmpetals and not opts.petals) then
+			if not opts.skipPetals and not (not autofarm.farmblooms and not autofarm.farmpetals and not opts.petals) then
 				for k in pairs(tracked.petals) do
 					if not touchedMarks[k] then
 						if (not opts.ignorefield or getFieldAt(k.Position)) and (k.Name ~= true or k.ZoneName ~= currentFieldName) then
@@ -50597,7 +50596,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				end
 			end
 
-			if not opts.blooms or not (not opts.origin and not opts.range and (not autofarm.autoscorchingstar or not buffs["Scorching Star Aura"])) then
+			if opts.skipBlooms or not opts.blooms or not (not opts.origin and not opts.range and (not autofarm.autoscorchingstar or not buffs["Scorching Star Aura"])) then
 				for k in pairs(tracked.tokenlink) do
 						if not state.rbcCombat:LinkAllowed(k) then continue end
 					if not opts.checkheight or math.abs(k.Position.Y - getRootPart().Position.Y) < 6 then
@@ -52343,7 +52342,6 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 		collectTarget = function(options)
 			state.rbcCombat.activeOptions = options
 			if state.rbcCombat:Retreat(options) then return true end
-			if state.rbcCombat and state.rbcCombat:CollectPetal(options) then return true end
 			if buffs.Bear and state.smiley then
 				local smiley = state.smiley:Find(options)
 				if smiley and state.smiley:Step(options,smiley) then return true end
@@ -52373,11 +52371,14 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 			end
 
             local targetKind, targetObject
+            local priorityOptions = table.clone(options)
+            priorityOptions.skipPetals = true
+            priorityOptions.skipBlooms = true
             -- Drain nearby pickups in this tick and immediately issue the next movement.
             for attempt = 1, 16 do
                 targetObject = state.rbcCombat:SmartLink(options)
                 targetKind = targetObject and "Token" or nil
-                if not targetObject then targetKind, targetObject = pickTarget(options) end
+                if not targetObject then targetKind, targetObject = pickTarget(priorityOptions) end
                 if targetKind then
                     state.rbcCombat:SetIntent(targetKind, targetObject and targetObject.Position, options)
                 end
@@ -52386,6 +52387,8 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
                 targetKind, targetObject = nil, nil
             end
             tokenWalk = nil
+            if not targetKind and state.rbcCombat:CollectPetal(options) then return true end
+            if not targetKind then targetKind, targetObject = pickTarget(options) end
 
 			if targetKind == "Shower" then
 				return collectObject(targetObject, "showers", 5, true, nil, false)
@@ -52762,12 +52765,13 @@ local qolIcons = {
 	function combat:PetalTarget(options)
 		if not (cfg.autofarm.farmblooms or cfg.autofarm.farmpetals or options.petals) then return nil end
 		local now, root = os.clock(), getRootPart().Position
+		self.petalSkip = self.petalSkip or setmetatable({}, { __mode = "k" })
 		local best, score
 		for petal in pairs(tracked.petals) do
 			local point = petal.Position
 			local alive = type(petal) == "table" or petal.Parent
 			local expires = type(petal) == "table" and petal.ExpiresAt
-			if alive and point and getFieldAt(point) == currentField and (not expires or expires > now) then
+			if alive and (self.petalSkip[petal] or 0) <= now and point and getFieldAt(point) == currentField and (not expires or expires > now) then
 				local travel = self:Flat(point-root).Magnitude / math.max(1, getHumanoid().WalkSpeed)
 				if (not expires or travel + (cfg.rbc.petalmargin or 0) < expires-now) and (not options.avoid or not isPathClear(point, options.avoid))
 					and (not options.range or not options.origin or self:Flat(point-options.origin).Magnitude <= options.range) then
@@ -52779,56 +52783,6 @@ local qolIcons = {
 		return best
 	end
 
-    function combat:RememberBloom(model)
-        local stem = model:FindFirstChild("Stem")
-        local point = stem and stem.Position or self.bloomOrigins and self.bloomOrigins[model]
-        if not point then return end
-        self.bloomCenters = self.bloomCenters or {}
-        table.insert(self.bloomCenters, {point = point, time = os.clock(), field = getFieldAt(point)})
-        if #self.bloomCenters > 16 then table.remove(self.bloomCenters, 1) end
-    end
-
-    function combat:PetalRing(seed, points, root)
-        local best, bestCount, bestError
-        local function consider(center, radius)
-            if radius < 6 or radius > 28 or getFieldAt(center) ~= currentField then return end
-            local count, error = 0, 0
-            for _, point in ipairs(points) do
-                local residual = math.abs(self:Flat(point - center).Magnitude - radius)
-                if residual <= 2 then count += 1; error += residual end
-            end
-            if count >= 3 and (not bestCount or count > bestCount or count == bestCount and error < bestError) then
-                best, bestCount, bestError = {center = center, radius = radius}, count, error
-            end
-        end
-        -- Fit the ring in the horizontal plane, independent of the petals' falling heights.
-        for i = 2, math.min(#points, 10) do
-            for j = i + 1, math.min(#points, 10) do
-                local a, b, c = points[1], points[i], points[j]
-                local bx, bz, cx, cz = b.X - a.X, b.Z - a.Z, c.X - a.X, c.Z - a.Z
-                local determinant = 2 * (bx * cz - bz * cx)
-                if math.abs(determinant) > 4 then
-                    local bs, cs = bx * bx + bz * bz, cx * cx + cz * cz
-                    local x = (bs * cz - cs * bz) / determinant
-                    local z = (bx * cs - cx * bs) / determinant
-                    consider(Vector3.new(a.X + x, root.Y, a.Z + z), math.sqrt(x * x + z * z))
-                end
-            end
-        end
-        if best then return best end
-        -- A just-popped bloom supplies the center before enough petals have appeared to fit it.
-        for i = #(self.bloomCenters or {}), 1, -1 do
-            local bloom = self.bloomCenters[i]
-            if os.clock() - bloom.time > 6 then
-                table.remove(self.bloomCenters, i)
-            elseif bloom.field == currentField then
-                local center = Vector3.new(bloom.point.X, root.Y, bloom.point.Z)
-                local radius = self:Flat(seed - center).Magnitude
-                if radius >= 6 and radius <= 28 then return {center = center, radius = radius} end
-            end
-        end
-    end
-
     function combat:CollectPetal(options)
         if not (cfg.autofarm.farmblooms or cfg.autofarm.farmpetals or options.petals) then
             self.petalSweep = nil
@@ -52838,82 +52792,52 @@ local qolIcons = {
         if not rootPart or not humanoid or humanoid.Health <= 0 then self.petalSweep = nil; return false end
         local root, now = rootPart.Position, os.clock()
         if getFieldAt(root) ~= currentField then self.petalSweep = nil; return false end
-        if now >= (self.bloomObserveAt or 0) then
-            self.bloomObserveAt = now + 0.2
-            self.bloomOrigins = self.bloomOrigins or setmetatable({}, {__mode = "k"})
-            for model in pairs(tracked.blooms or {}) do
-                local stem = model.Parent and model:FindFirstChild("Stem")
-                if stem then self.bloomOrigins[model] = stem.Position end
-            end
-        end
         local session = self.petalSweep
-        if session and (session.field ~= currentField or now - session.started > 10) then session = nil; self.petalSweep = nil end
-        local seed = not session and self:PetalTarget(options) or nil
-        if not session and not seed then return false end
-        local origin = session and session.center or seed.Position
-        local points = {}
-        local active = false
-        for petal in pairs(tracked.petals) do
-            local point = (type(petal) == "table" or petal.Parent) and petal.Position
-            local expires = type(petal) == "table" and petal.ExpiresAt
-            if point and (not expires or expires > now) and getFieldAt(point) == currentField then
-                local distance = self:Flat(point - origin).Magnitude
-                if session and math.abs(distance - session.radius) <= 3 then active = true end
-                if not session and distance <= 40 then
-                    local duplicate = false
-                    for _, known in ipairs(points) do
-                        if self:Flat(point - known).Magnitude < 1 then duplicate = true; break end
-                    end
-                    if not duplicate and #points < 32 then table.insert(points, point) end
-                end
-            end
+        local seed = session and session.seed
+        if session and (session.field ~= currentField or not seed or type(seed) ~= "table" and not seed.Parent) then
+            self.petalSweep = nil
+            session = nil
+            seed = nil
         end
+        seed = seed or self:PetalTarget(options)
+        if not seed then self.petalSweep = nil; return false end
+        local point = seed.Position
+        if not point then self.petalSweep = nil; return false end
         if not session then
-            local seedPoint = seed.Position
-            -- Keep the seed first so nearby blooms cannot move the fit to a disconnected cluster.
-            for i, point in ipairs(points) do
-                if self:Flat(point - seedPoint).Magnitude < 1 then table.remove(points, i); break end
-            end
-            table.insert(points, 1, seedPoint)
-            local ring = self:PetalRing(seedPoint, points, root)
-            if ring then
-                local delta = self:Flat(root - ring.center)
-                local angle = delta.Magnitude > 1 and math.atan2(delta.Z, delta.X)
-                    or math.atan2(seedPoint.Z - ring.center.Z, seedPoint.X - ring.center.X)
-                local tangent = Vector3.new(-math.sin(angle), 0, math.cos(angle))
-                local direction = self:Flat(humanoid.MoveDirection):Dot(tangent) < -0.1 and -1 or 1
-                session = {center = ring.center, radius = ring.radius, field = currentField, started = now,
-                    lastPetal = now, angle = angle, direction = direction}
-                self.petalSweep = session
-                active = true
-            else
-                -- With only one or two petals visible, pass straight through instead of making a tiny orbit.
-                local delta = self:Flat(seedPoint - root)
-                if delta.Magnitude < 0.5 then return false end
-                local goal = Vector3.new(seedPoint.X, root.Y, seedPoint.Z) + delta.Unit * 5
-                local mobs = options.rbc and self:Mobs(currentField, root) or {}
-                if not self:Safe(goal, root, currentField, mobs, nil, options) then return false end
-                self.motionUntil = now + 0.15
-                self:SetIntent("Sweeping bloom petals", goal, options)
-                humanoid:MoveTo(goal)
-                return true
-            end
+            session = {seed = seed, field = currentField, lastDistance = math.huge, lastProgress = now, goal = nil, lastCommand = -math.huge}
+            self.petalSweep = session
         end
-        if active then session.lastPetal = now end
-        if now - session.lastPetal > 0.35 then self.petalSweep = nil; return false end
-        local delta = self:Flat(root - session.center)
-        if delta.Magnitude > session.radius * 0.4 then session.angle = math.atan2(delta.Z, delta.X) end
-        local ahead = math.clamp(humanoid.WalkSpeed * 0.18, 6, 14)
-        local radial = Vector3.new(math.cos(session.angle), 0, math.sin(session.angle))
-        local tangent = Vector3.new(-radial.Z, 0, radial.X) * session.direction
-        local goal = Vector3.new(session.center.X, root.Y, session.center.Z)
-            + radial * session.radius + tangent * ahead
+        local delta = self:Flat(point - root)
+        local distance = delta.Magnitude
+        if distance <= 1.75 then
+            self.petalSkip = self.petalSkip or setmetatable({}, { __mode = "k" })
+            self.petalSkip[seed] = now + 0.65
+            self.petalSweep = nil
+            return false
+        end
+        if distance < session.lastDistance - 0.35 then session.lastProgress = now end
+        session.lastDistance = distance
+        if now - session.lastProgress > 1.4 then
+            self.petalSkip = self.petalSkip or setmetatable({}, { __mode = "k" })
+            self.petalSkip[seed] = now + 0.9
+            self.petalSweep = nil
+            return false
+        end
+        local goal = Vector3.new(point.X, root.Y, point.Z)
         local mobs = options.rbc and self:Mobs(currentField, root) or {}
-        if not self:Safe(goal, root, currentField, mobs, nil, options) then return false end
-        self.motionUntil = now + 0.15
-        nextMoveTime = nil
-        self:SetIntent("Sweeping bloom petal ring", goal, options)
-        humanoid:MoveTo(goal)
+        if not self:Safe(goal, root, currentField, mobs, nil, options) then
+            self.petalSkip = self.petalSkip or setmetatable({}, { __mode = "k" })
+            self.petalSkip[seed] = now + 0.6
+            self.petalSweep = nil
+            return false
+        end
+        if not session.goal or self:Flat(goal - session.goal).Magnitude > 1.5 then
+            session.goal = goal
+            session.lastCommand = now
+            self.motionUntil = now + 0.2
+            self:SetIntent("Collecting bloom petal", goal, options)
+            humanoid:MoveTo(goal)
+        end
         return true
     end
 
@@ -54090,7 +54014,6 @@ end
             if state.rbcCombat:FocusRoundMech(options) then return end
 			if state.hiveProgression then state.hiveProgression:Materials() end
 			if state.rbcCombat:Retreat(options) then return end
-			if state.rbcCombat:CollectPetal(options) then return end
 			if state.rbcCombat:RecoverMovement(options) then return end
 			options.smileyprep = state.smiley:Find(options)
 			if options.smileyprep and state.smiley:Step(options, options.smileyprep) then return end

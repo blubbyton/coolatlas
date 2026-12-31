@@ -7733,10 +7733,6 @@ do
   -- Native path points sit below the root; a point above an unscaled ledge is not reached yet.
   return self:Flat(delta).Magnitude<=radius and delta.Y<=2.5 and delta.Y>=-6
  end
- function walking:Jump(humanoid)
-  if humanoid.Sit or humanoid.PlatformStand or humanoid.FloorMaterial==Enum.Material.Air then return end
-  humanoid.Jump=true
- end
  function walking:Traverse(target,timeout,range)
   local root,humanoid=self:Parts()
   if not self:Alive(root,humanoid) or state.stop or state.routeWalking then return false end
@@ -54041,9 +54037,6 @@ end
                 local target=activeAnomaly.target or position
                 options.anomaly=activeAnomaly.kind;options.origin=target;options.range=eventRange
                 local eventDistance=distanceTo(target,true)
-                if activeAnomaly.kind=="Bamboo Shoots" and eventDistance<16 and os.clock()>(activeAnomaly.nextJump or 0) then
-                    state.walking:Jump(getHumanoid());activeAnomaly.nextJump=os.clock()+1.5
-                end
                 if eventDistance>eventRange*1.5 then
                     if os.clock()-(activeAnomaly.lastMoveIssued or 0)>0.45 then
                         getHumanoid():MoveTo(target);activeAnomaly.lastMoveIssued=os.clock()

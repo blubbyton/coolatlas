@@ -5381,7 +5381,7 @@ do
 		rbc = ui.AddTab("RBC", "http://www.roblox.com/asset/?id=113324128574355", true),
 		webhook = ui.AddTab("Webhook", "rbxassetid://10723426722", true),
 		config = ui.AddTab("Config", "rbxassetid://10734950309", true),
-		progression = ui.AddTab("Progression", "rbxassetid://10709782845", true),
+		progression = ui.AddTab("Auto Progression", "rbxassetid://10709782845", true),
 		qol = ui.AddTab("QOL", "rbxassetid://10709782845", true),
 		rbcboosts = ui.AddTab("RBC Boosts", "rbxassetid://10709782845", true),
 		dev = ui.AddTab("Dev", "rbxassetid://10709782845", true),

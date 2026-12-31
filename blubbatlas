@@ -45931,7 +45931,31 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				local toy=workspace.Toys:FindFirstChild(label)
 				local platform=toy and toy:FindFirstChild("Platform")
 				if not platform then error("return",0) end
-				goTo(platform.Position,label)
+				local reached=pcall(goTo,platform.Position,label)
+				if not reached or distanceTo(platform.Position)>12 then
+					-- A graph route can end at the far side of a toy or be blocked by
+					-- hive geometry. Try nearby ground approaches one by one; never
+					-- remove decorations or overlap another travel action.
+					local params=RaycastParams.new()
+					params.FilterType=Enum.RaycastFilterType.Exclude
+					params.RespectCanCollide=true
+					params.FilterDescendantsInstances={localPlayer.Character}
+					for radius=5,10,5 do
+						for angle=0,315,45 do
+							local radians=math.rad(angle)
+							local offset=Vector3.new(math.cos(radians)*radius,0,math.sin(radians)*radius)
+							local above=platform.Position+offset+Vector3.new(0,18,0)
+							local ground=workspace:Raycast(above,Vector3.new(0,-50,0),params)
+							if ground and ground.Normal.Y>0.5 then
+								local approach=ground.Position+Vector3.new(0,3,0)
+								local moved=pcall(goTo,approach,label.." alternate approach")
+								if moved and distanceTo(platform.Position)<=12 then reached=true;break end
+							end
+						end
+						if reached and distanceTo(platform.Position)<=12 then break end
+					end
+				end
+				if not reached or distanceTo(platform.Position)>12 then error("return",0) end
 				gameApi:Event("StickerStackActivate",payload)
 			end)
 			toyUse.busy=false
@@ -45940,8 +45964,8 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 				toyUse.retryAt[label]=nil
 				return true
 			end
-			toyUse.retryAt[label]=os.clock()+60
-			logger.warn("Sticker Stacker paused; route blocked. Retry in 60 seconds.")
+			toyUse.retryAt[label]=os.clock()+8
+			logger.warn("Sticker Stacker route blocked; alternate approaches failed. Retrying shortly.")
 			return false
 		end
 

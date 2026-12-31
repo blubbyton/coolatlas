@@ -7550,6 +7550,7 @@ local pathNodes = nil
 local pathLinks = nil
 local cannonLinks = nil
 local jumpLinks = nil
+local failedJumpLinks = {}
 local handlers = {}
 
 local function findPath(from, to, useCannon, nodes, links)
@@ -7642,8 +7643,19 @@ local function findPath(from, to, useCannon, nodes, links)
 
 		for k, link in pairs(nodeLinks[currentNode]) do
 			local neighborPosition = nodePositions[k]
-			if link.label == "Jump" or link.label == "Jump1" or link.label == "MultiJump" or link.label == "CoconutJump" then
-				continue
+			local jumpLabel=link.label
+			local isJump=jumpLabel=="Jump" or jumpLabel=="Jump1" or jumpLabel=="MultiJump" or jumpLabel=="CoconutJump"
+			if isJump then
+				-- Use only the explicit short-jump shortcuts. Multi-jump and coconut
+				-- launch links are not reliable walking routes.
+				local jumpKey=tostring(currentNode)..":"..tostring(k)
+				local delta=neighborPosition-currentPosition
+				local horizontal=Vector3.new(delta.X,0,delta.Z).Magnitude
+				if not state.jump or (jumpLabel~="Jump" and jumpLabel~="Jump1")
+					or horizontal>24 or delta.Y>12 or delta.Y< -24
+					or (failedJumpLinks[jumpKey] and failedJumpLinks[jumpKey]>os.clock()) then
+					continue
+				end
 			end
 
 			if not closedSet[k] then
@@ -7679,7 +7691,8 @@ local function findPath(from, to, useCannon, nodes, links)
 		if not cameFromEntry then
 			break
 		else
-			table.insert(pathPoints, 1, { Position = nodePositions[parent], Label = cameFromEntry.connection.label })
+			table.insert(pathPoints, 1, { Position = nodePositions[parent], Label = cameFromEntry.connection.label,
+				From = cameFromEntry.parent, Node = parent })
 			parent = cameFromEntry.parent
 		end
 	end
@@ -8069,6 +8082,10 @@ do
 					if waypoint.Label~="" and waypoint.Label~="Jump" and waypoint.Label~="Jump1" and waypoint.Label~="MultiJump" and waypoint.Label~="CoconutJump" then
 						handlers[waypoint.Label](waypoint.Position)
 					elseif not state.walking:Traverse(waypoint.Position,true,4) then
+						if (waypoint.Label=="Jump" or waypoint.Label=="Jump1") and waypoint.From and waypoint.Node then
+							failedJumpLinks[tostring(waypoint.From)..":"..tostring(waypoint.Node)]=os.clock()+300
+							logger.warn("Skipping failed jump shortcut",stepLabel or "route")
+						end
 						blocked=true
 						break
 					end

@@ -789,6 +789,10 @@ local cfg = {
 	toys = {
 		enabled = false,
 		autoanomalies = false,
+		anomalyactivate = false,
+		anomalysunflower = true,
+		anomalybamboo = true,
+		anomalyrose = true,
 		anomalycooldownuntil = 0,
 		anomalyswitchuntil = 0,
 		interrupt = true,
@@ -1610,7 +1614,7 @@ configStore.customKeys={
  dev={"showpanel"},
  vars={"antislide"},
 	autofarm={"betterlineups","gooundersmiley","lineupbuffs","catchlobs"},
-	toys={"autoanomalies","anomalycooldownuntil","anomalyswitchuntil"},
+	toys={"autoanomalies","anomalyactivate","anomalysunflower","anomalybamboo","anomalyrose","anomalycooldownuntil","anomalyswitchuntil"},
 	planters={"optimize"},
 	rbc={"autoglitter","avoidcrowds","betterrefreshflames","closecogmowers","closecogturrets","closeenemies","closeroundsonly","cloudminround","cloudreserve","cloudstalldelay","cloudvial","cloudvialmode","cloudvialrounds","combatdistance","enemyclearance","glitterfields","glitterhivecolor","glitterrounds","glitterstall","glittertrigger","goodcogupgrades","improveddodging","lowhealthretreat","outlinebrightness","outlinehue","outlineneon","outlinethickness","petalmargin","qolpuffalerts","qolpuffhighlight","qolrares","rainbowspeed","rainbowui","retreathealth","shorthops","smartlinks","linkthreshold","dodgetoxin","mechroundpriority","prioritybees","questpreferences","roundquests","smileydetour","starsawcogmowers","starsawcogturrets","stingerreserve","trackstarsaws","trailhue","uibrightness","uihue","uioutline","viewhitboxes","viewmovementtrail"},
 	webhook={"rbcgraph"},
@@ -68482,8 +68486,14 @@ end
 		["Bamboo Field"] = "Bamboo Shoots",
 		["Rose Field"] = "Rosebud Brambles",
 	}
+	local function anomalySelected(kind)
+		if kind == "Sunflower Beams" then return cfg.toys.anomalysunflower ~= false end
+		if kind == "Bamboo Shoots" then return cfg.toys.anomalybamboo ~= false end
+		if kind == "Rosebud Brambles" then return cfg.toys.anomalyrose ~= false end
+		return false
+	end
 	local function startAnomalyEvent(fieldName, kind, detected)
-		if not fieldName or not kind or not workspace.FlowerZones:FindFirstChild(fieldName) then return false end
+		if not fieldName or not kind or not anomalySelected(kind) or not workspace.FlowerZones:FindFirstChild(fieldName) then return false end
 		local existing = state.activeAnomaly
 		if existing and existing.kind == kind and os.clock() < existing.endsAt then return true end
 		local duration = kind == "Sunflower Beams" and 180 or 600
@@ -68661,6 +68671,10 @@ end
 	local function updateAnomalyEvent()
 		local event = state.activeAnomaly
 		if not cfg.toys.autoanomalies then return end
+		if event and not anomalySelected(event.kind) then
+			state.activeAnomaly = nil
+			event = nil
+		end
 		if not event then
 			detectActiveAnomaly()
 			event = state.activeAnomaly
@@ -68717,6 +68731,7 @@ end
 	local function autoAnomaliesStep()
 		if not cfg.toys.autoanomalies then return end
 		updateAnomalyEvent()
+		if not cfg.toys.anomalyactivate then return end
 		if state.stop or state.routeWalking then return end
 		local wallNow = os.time()
 		local cooldownUntil = tonumber(cfg.toys.anomalycooldownuntil) or 0
@@ -68731,6 +68746,11 @@ end
 		if os.clock() < anomalyState.nextCheck then return end
 		anomalyState.nextCheck = os.clock() + 20
 		local switched = (tonumber(cfg.toys.anomalyswitchuntil) or 0) > os.time()
+		local function runeSelected(part)
+			if not part then return false end
+			local field = getFieldAt(part.Position)
+			return field and anomalySelected(anomalyByField[field.Name]) or false
+		end
 		for attempt = 1, 2 do
 			local root = getRootPart()
 			local prompt, promptPart, promptDistance
@@ -68739,7 +68759,7 @@ end
 					and string.find(string.lower(item.ActionText or ""), "activate", 1, true)
 					and (string.find(string.lower(item.ActionText or ""), "rune", 1, true) or string.find(string.lower(item.ObjectText or ""), "rune", 1, true)) then
 					local part = anomalyPromptPart(item)
-					if part then
+					if part and runeSelected(part) then
 						local distance = (root.Position - part.Position).Magnitude
 						if not promptDistance or distance < promptDistance then
 							prompt, promptPart, promptDistance = item, part, distance
@@ -68750,7 +68770,7 @@ end
 
 			if not promptPart then
 				for _, item in ipairs(workspace:GetDescendants()) do
-					if item:IsA("BasePart") and string.find(string.lower(item.Name), "rune", 1, true) then
+					if item:IsA("BasePart") and string.find(string.lower(item.Name), "rune", 1, true) and runeSelected(item) then
 						local distance = (root.Position - item.Position).Magnitude
 						if not promptDistance or distance < promptDistance then
 							promptPart, promptDistance = item, distance
@@ -71133,9 +71153,15 @@ which bees and get all 3 targets if
 				local whitelistDropdown = nil
 				Toys.AddSwitch("Auto Toys", nil, "toys", "enabled")
 				controls["Auto Anomalies"] = anomaliesFolder.AddSwitch("Auto Anomalies", nil, "toys", "autoanomalies", {
-					Tooltip = "While Auto Farm runs, get within 2.5 studs and press E only when the prompt says Activate the rune. Activation needs a matching hive-combo shape. If the first attempt fails, use one explicit visible rune/combo switch control, re-approach and retry once, then wait 2 hours. Successful activation also waits 2 hours.",
+					Tooltip = "Detect and farm selected active anomaly events while Auto Farm runs. Rune activation is controlled separately and starts off.",
 				})
-				anomaliesFolder.AddLabel("Auto Farm must be running. This detects active events and farms their field objective: pollen inside white Sunflower Beams, around Bamboo Shoots with periodic jumps, and near Rosebud Brambles. The setting starts off.")
+				anomaliesFolder.AddSwitch("Try Rune Activation", nil, "toys", "anomalyactivate", {
+					Tooltip = "If enabled, approach a selected anomaly rune, press E within 2.5 studs, switch the visible rune/combo once after a failed attempt, then wait 2 hours.",
+				})
+				anomaliesFolder.AddLabel("Choose which anomaly types Auto Anomalies may detect, farm, or try to activate. Auto Farm must be running for event farming.")
+				anomaliesFolder.AddSwitch("Sunflower Beams", nil, "toys", "anomalysunflower")
+				anomaliesFolder.AddSwitch("Bamboo Shoots", nil, "toys", "anomalybamboo")
+				anomaliesFolder.AddSwitch("Rosebud Brambles", nil, "toys", "anomalyrose")
 				anomaliesFolder.AddLabel("Rune activation stays within 2.5 studs and uses one visible rune/combo switch after a failed attempt. It will not spend Rune Shards or change your hive lineup.")
 
 				Toys.AddSwitch("Allow Gather Interrupt", function(n)

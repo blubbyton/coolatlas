@@ -52794,7 +52794,8 @@ local qolIcons = {
         if getFieldAt(root) ~= currentField then self.petalSweep = nil; return false end
         local session = self.petalSweep
         local seed = session and session.seed
-        if session and (session.field ~= currentField or not seed or type(seed) ~= "table" and not seed.Parent) then
+        local seedExpired = type(seed) == "table" and seed.ExpiresAt and seed.ExpiresAt <= now
+        if session and (session.field ~= currentField or not seed or seedExpired or type(seed) ~= "table" and not seed.Parent) then
             self.petalSweep = nil
             session = nil
             seed = nil
@@ -52804,19 +52805,23 @@ local qolIcons = {
         local point = seed.Position
         if not point then self.petalSweep = nil; return false end
         if not session then
-            session = {seed = seed, field = currentField, lastDistance = math.huge, lastProgress = now, goal = nil, lastCommand = -math.huge}
+            session = {seed = seed, field = currentField, lastDistance = math.huge, lastVertical = math.huge,
+                lastProgress = now, goal = nil}
             self.petalSweep = session
         end
         local delta = self:Flat(point - root)
         local distance = delta.Magnitude
-        if distance <= 1.75 then
+        local vertical = math.abs(point.Y - root.Y)
+        if distance <= 1.75 and vertical <= 5.5 then
             self.petalSkip = self.petalSkip or setmetatable({}, { __mode = "k" })
             self.petalSkip[seed] = now + 0.65
             self.petalSweep = nil
             return false
         end
         if distance < session.lastDistance - 0.35 then session.lastProgress = now end
+        if vertical < session.lastVertical - 0.5 then session.lastProgress = now end
         session.lastDistance = distance
+        session.lastVertical = vertical
         if now - session.lastProgress > 1.4 then
             self.petalSkip = self.petalSkip or setmetatable({}, { __mode = "k" })
             self.petalSkip[seed] = now + 0.9
@@ -52833,7 +52838,6 @@ local qolIcons = {
         end
         if not session.goal or self:Flat(goal - session.goal).Magnitude > 1.5 then
             session.goal = goal
-            session.lastCommand = now
             self.motionUntil = now + 0.2
             self:SetIntent("Collecting bloom petal", goal, options)
             humanoid:MoveTo(goal)

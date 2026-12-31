@@ -7815,20 +7815,28 @@ do
  end
  function walking:MotherBearGroundExit(root)
   local anchor=self:MotherBearAnchor()
-  if not anchor then return nil end
+  if not anchor or not root then return nil end
   local params=RaycastParams.new()
   params.FilterType=Enum.RaycastFilterType.Exclude
   params.FilterDescendantsInstances=localPlayer.Character and {localPlayer.Character} or {}
   params.RespectCanCollide=true
+  local currentIsRoof=self:IsMotherBearRoof(root.Position,anchor) or self:TentSurfaceAt(root.Position)~=nil
   local best,bestDistance=nil,math.huge
-  for angle=0,345,15 do
-   local radians=math.rad(angle)
-   local sample=anchor+Vector3.new(math.cos(radians)*29,0,math.sin(radians)*29)
-   local hit=workspace:Raycast(sample+Vector3.new(0,35,0),Vector3.new(0,-120,0),params)
-   if hit and hit.Normal.Y>0.55 and hit.Position.Y<root.Position.Y-3 then
-    local point=hit.Position+Vector3.new(0,3,0)
-    local distance=(point-root.Position).Magnitude
-    if distance<bestDistance then best,bestDistance=point,distance end
+  -- The tent roof is wider than the old fixed probe. Search outward in rings
+  -- and reject tent/awning hits before choosing a grounded exit.
+  for radius=26,74,4 do
+   for angle=0,345,15 do
+    local radians=math.rad(angle)
+    local sample=anchor+Vector3.new(math.cos(radians)*radius,0,math.sin(radians)*radius)
+    local hit=workspace:Raycast(sample+Vector3.new(0,80,0),Vector3.new(0,-240,0),params)
+    if hit and hit.Normal.Y>0.55 then
+     local point=hit.Position+Vector3.new(0,3,0)
+     local lowerEnough=not currentIsRoof or hit.Position.Y<root.Position.Y-3
+     if lowerEnough and not self:TentSurfaceAt(point) and not self:IsMotherBearRoof(point,anchor) then
+      local distance=(point-root.Position).Magnitude
+      if distance<bestDistance then best,bestDistance=point,distance end
+     end
+    end
    end
   end
   return best
@@ -7858,8 +7866,9 @@ do
   end
  function walking:Traverse(target,timeout,range)
   local root,humanoid=self:Parts()
-  if not self:Alive(root,humanoid) or state.stop or state.routeWalking then return false end
   local requestOwner=coroutine.running() or "main"
+  local recoveryOwner=self.recoveringTent and self.tentRecoveryOwner==requestOwner
+  if not self:Alive(root,humanoid) or state.stop or state.routeWalking and not recoveryOwner then return false end
   local waitDeadline=os.clock()+90
   while self.active and self.active.owner~=requestOwner and not state.stop do
    local activeOwner=self.active.owner
@@ -7873,7 +7882,7 @@ do
    root,humanoid=self:Parts()
    if not self:Alive(root,humanoid) then return false end
   end
-  if state.stop or state.routeWalking then return false end
+  if state.stop or state.routeWalking and not recoveryOwner then return false end
   local currentTent=self:TentSurfaceAt(root.Position)
   local targetTent=self:TentSurfaceAt(target)
   local currentMotherRoof=self:IsMotherBearRoof(root.Position)
@@ -7886,8 +7895,15 @@ do
    if exit then
     target=exit
     if state.dev then state.dev:Record("Walk recovery","Avoiding tent roof; taking ground route") end
-   elseif currentTent then
+    elseif currentTent or currentMotherRoof then
     return false
+    elseif targetMotherRoof then
+     local anchor=self:MotherBearAnchor()
+     if anchor and not self:TentSurfaceAt(anchor+Vector3.new(0,1,0)) then
+      target=anchor
+     else
+      return false
+     end
    end
   end
   self:ClearField();self.generation+=1
@@ -7914,7 +7930,7 @@ do
   local replans=0
    local attemptedJumps={}
   local function valid()
-   return self.active==session and self.generation==session.generation and not state.stop and not state.routeWalking and self:Alive(root,humanoid)
+   return self.active==session and self.generation==session.generation and not state.stop and (not state.routeWalking or recoveryOwner) and self:Alive(root,humanoid)
   end
   local function finish(result)
    if self.active==session then self.active=nil end
@@ -8039,6 +8055,63 @@ do
   return true
  end
 end
+
+function walking:RecoverMotherBearTent(root,humanoid)
+  if self.recoveringTent or state.stop or not self:Alive(root,humanoid) or not self:IsMotherBearRoof(root.Position) then return false end
+  local exit=self:MotherBearGroundExit(root)
+  if not exit then
+   if state.dev then state.dev:Record("Mother Bear tent recovery","No safe ground exit found; retrying shortly") end
+   return false
+  end
+  self.recoveringTent=true
+  self.tentRecoveryOwner=coroutine.running()
+  self:Cancel()
+  if state.routeWalking and state.hiveProgression and state.hiveProgression.treasureActive then
+   state.hiveProgression:CancelTreasureRoute()
+  end
+  local moved=false
+  local ok,err=pcall(function()
+   for attempt=1,3 do
+    if state.stop or not self:Alive(root,humanoid) then break end
+    exit=self:MotherBearGroundExit(root) or exit
+    moved=self:Traverse(exit,12,4)
+    if moved and not self:IsMotherBearRoof(root.Position) then break end
+    task.wait(0.15)
+   end
+  end)
+  self.recoveringTent=false
+  self.tentRecoveryOwner=nil
+  if not ok then logger.warn("Mother Bear tent recovery",err) end
+  if moved and not self:IsMotherBearRoof(root.Position) then
+   if state.dev then state.dev:Record("Mother Bear tent recovery","Returned to ground; canceled the blocked route") end
+   return true
+  end
+  if os.clock()>(self.nextTentWarning or 0) then
+   self.nextTentWarning=os.clock()+5
+   logger.warn("Mother Bear tent recovery","Could not reach a safe ground exit; will retry")
+  end
+  return false
+ end
+
+ threads:Add("Mother Bear Tent Watchdog",function()
+  local roofSince
+  while task.wait(0.5) do
+   if state.stop then
+    roofSince=nil
+   else
+    local root,humanoid=walking:Parts()
+    if walking:Alive(root,humanoid) and walking:IsMotherBearRoof(root.Position) then
+     roofSince=roofSince or os.clock()
+     if os.clock()-roofSince>=1.25 and not walking.recoveringTent then
+      walking:RecoverMotherBearTent(root,humanoid)
+      roofSince=nil
+     end
+    else
+     roofSince=nil
+    end
+   end
+  end
+ end)
 
 local function walkTo(target,timeout,range)
  if not state.walking:Traverse(target,timeout,range) then error("return",0) end

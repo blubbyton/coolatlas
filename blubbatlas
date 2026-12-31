@@ -7637,6 +7637,9 @@ local function findPath(from, to, useCannon, nodes, links)
 
 		for k, link in pairs(nodeLinks[currentNode]) do
 			local neighborPosition = nodePositions[k]
+			if link.label == "Jump" or link.label == "Jump1" or link.label == "MultiJump" or link.label == "CoconutJump" then
+				continue
+			end
 
 			if not closedSet[k] then
 				local baseCost = currentG
@@ -7717,7 +7720,7 @@ do
  end
  function walking:Plan(from,to)
   local ok,path=pcall(function()
-   local result=getService("PathfindingService"):CreatePath({AgentRadius=2.5,AgentHeight=5.5,AgentCanJump=true,WaypointSpacing=4})
+    local result=getService("PathfindingService"):CreatePath({AgentRadius=2.5,AgentHeight=5.5,AgentCanJump=false,WaypointSpacing=4})
    result:ComputeAsync(from,to)
    return result
   end)
@@ -7765,13 +7768,9 @@ do
    now=os.clock()
    local nextGoal=target
    if route then
-    while route[index] and self:Near(root,route[index].Position,3) do
-     if route[index].Action==Enum.PathWaypointAction.Jump then self:Jump(humanoid) end
-     index+=1
-    end
+     while route[index] and self:Near(root,route[index].Position,3) do index+=1 end
     if route[index] then
      nextGoal=route[index].Position
-     if route[index].Action==Enum.PathWaypointAction.Jump and self:Flat(nextGoal-root.Position).Magnitude<=math.clamp(humanoid.WalkSpeed*0.12,3,8) then self:Jump(humanoid) end
     else route=nil end
    end
    local changed=not goal or (goal-nextGoal).Magnitude>0.5
@@ -7833,17 +7832,13 @@ do
   if not route then return false end
   if state.stop or state.routeWalking or self.active or currentField~=route.field or os.clock()>route.expires
    or not self:Alive(route.root,route.humanoid) then self.fieldPath=nil;return false end
-  while route.points[route.index] and self:Near(route.root,route.points[route.index].Position,3) do
-   if route.points[route.index].Action==Enum.PathWaypointAction.Jump then self:Jump(route.humanoid) end
-   route.index+=1
-  end
+   while route.points[route.index] and self:Near(route.root,route.points[route.index].Position,3) do route.index+=1 end
   local waypoint=route.points[route.index]
   if not waypoint then self.fieldPath=nil;return false end
   -- Check clearance at character height, not along a ray ending inside the ground.
   local point=Vector3.new(waypoint.Position.X,route.root.Position.Y,waypoint.Position.Z)
   local mobs=options.rbc and combat:Mobs(currentField,route.root.Position) or {}
   if not combat:Safe(point,route.root.Position,currentField,mobs,nil,options) then self.fieldPath=nil;return false end
-  if waypoint.Action==Enum.PathWaypointAction.Jump and self:Flat(point-route.root.Position).Magnitude<=math.clamp(route.humanoid.WalkSpeed*0.12,3,8) then self:Jump(route.humanoid) end
   route.humanoid:MoveTo(point)
   combat.motionUntil=os.clock()+0.2
   combat:SetIntent("Recovering walking route",point,options)
@@ -7990,12 +7985,12 @@ do
 		end
 		for _,waypoint in ipairs(path) do
 			if state.stop or state.break1 or getHumanoid().Health<=0 then error("return",0) end
-			if waypoint.Label~="" and waypoint.Label~="Jump" and waypoint.Label~="Jump1" then
+   if waypoint.Label~="" and waypoint.Label~="Jump" and waypoint.Label~="Jump1" and waypoint.Label~="MultiJump" and waypoint.Label~="CoconutJump" then
 				handlers[waypoint.Label](waypoint.Position)
 			else
-				if waypoint.Label=="Jump" or waypoint.Label=="Jump1" then state.walking:Jump(getHumanoid()) end
 				if not state.walking:Traverse(waypoint.Position,true,4) then
-					logger.warn("Walking waypoint blocked",stepLabel or "destination")
+     if state.walking:Traverse(to,true,5) then return end
+     logger.warn("Walking waypoint blocked",stepLabel or "destination")
 					error("return",0)
 				end
 			end
@@ -68201,7 +68196,7 @@ do
   if not available(token) then return true end
   local destination=token.Position
   if (destination-root.Position).Magnitude<=4 then return true end
-  local path=getService("PathfindingService"):CreatePath({AgentRadius=2,AgentHeight=5,AgentCanJump=true,WaypointSpacing=6})
+   local path=getService("PathfindingService"):CreatePath({AgentRadius=2,AgentHeight=5,AgentCanJump=false,WaypointSpacing=6})
   local ok=pcall(function() path:ComputeAsync(root.Position,destination) end)
   if not active() then return false end
   if not available(token) then return true end
@@ -68209,7 +68204,6 @@ do
   for _,waypoint in ipairs(path:GetWaypoints()) do
    if not active() then return false end
    if not available(token) then return true end
-   if waypoint.Action==Enum.PathWaypointAction.Jump then humanoid.Jump=true end
    humanoid:MoveTo(waypoint.Position)
    local now=os.clock()
    local deadline=math.min(routeDeadline,now+math.max(3,(waypoint.Position-root.Position).Magnitude/math.max(1,humanoid.WalkSpeed)+2))

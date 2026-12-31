@@ -7758,7 +7758,13 @@ do
   local route
   if (target-root.Position).Magnitude>18 or not self:DirectPathClear(root.Position,target) then
    route=self:Plan(root.Position,target)
-   if not route then return false end
+    if not route then
+     -- Planning can legitimately fail from a ledge or crowded spawn. Always
+     -- release the active-walk lock so the caller and watchdog can try again.
+     if self.active==session then self.active=nil end
+     if state.dev then state.dev:Record("Walk watchdog","No path found; released walk lock for retry") end
+     return false
+    end
   end
   local issued,goal,index=-math.huge,nil,1
   local replans=0
@@ -7788,7 +7794,8 @@ do
    end
    if (root.Position-progress).Magnitude>0.5 then progress,progressAt=root.Position,now end
    local stalled=math.max(now-progressAt,now-goalProgressAt)
-    if stalled>=1.25 and replans<2 then
+    if stalled>=1.25 then
+     if replans>=4 then return finish(false) end
      local waypoint=route and route[index]
      local jumpKey=waypoint and waypoint.Action==Enum.PathWaypointAction.Jump
       and string.format("%.1f,%.1f,%.1f",waypoint.Position.X,waypoint.Position.Y,waypoint.Position.Z)
@@ -7842,7 +7849,9 @@ do
    self.fieldPlanning=nil
    if route and not state.stop and not state.routeWalking and not state.stopface and self:Alive(root,humanoid)
     and currentField==field and getFieldAt(root.Position)==field then
-    self.fieldPath={points=route,index=1,field=field,root=root,humanoid=humanoid,expires=os.clock()+4}
+  local now=os.clock()
+  self.fieldPath={points=route,index=1,field=field,root=root,humanoid=humanoid,expires=now+4,
+   watchPosition=root.Position,watchMovedAt=now,watchGoal=nil,watchBest=math.huge,watchGoalAt=now}
    end
   end)
  end
@@ -7856,13 +7865,31 @@ do
   if not waypoint then self.fieldPath=nil;return false end
   -- Check clearance at character height, not along a ray ending inside the ground.
   local point=Vector3.new(waypoint.Position.X,route.root.Position.Y,waypoint.Position.Z)
+  local now=os.clock()
+  local distance=self:Flat(point-route.root.Position).Magnitude
+  if not route.watchPosition or self:Flat(route.root.Position-route.watchPosition).Magnitude>0.5 then
+   route.watchPosition,route.watchMovedAt=route.root.Position,now
+  end
+  if not route.watchGoal or self:Flat(point-route.watchGoal).Magnitude>0.25 then
+   route.watchGoal,route.watchBest,route.watchGoalAt=point,distance,now
+  elseif distance<route.watchBest-0.35 then
+   route.watchBest,route.watchGoalAt=distance,now
+  end
+  if now-(route.watchMovedAt or now)>=1.25 or now-(route.watchGoalAt or now)>=1.25 then
+   self.fieldPath=nil
+   combat.lastUpdate,combat.driving,combat.lastGoal=nil,nil,nil
+   combat.progressField,combat.progressPosition,combat.progressTime=currentField,route.root.Position,now-0.8
+   combat.recoveryCount=1
+   combat:ReportStall("field path waypoint")
+   return false
+  end
   local mobs=options.rbc and combat:Mobs(currentField,route.root.Position) or {}
   if not combat:Safe(point,route.root.Position,currentField,mobs,nil,options) then self.fieldPath=nil;return false end
    route.jumpAttempted=route.jumpAttempted or {}
    if waypoint.Action==Enum.PathWaypointAction.Jump and not route.jumpAttempted[route.index]
     and self:Flat(point-route.root.Position).Magnitude<=math.clamp(route.humanoid.WalkSpeed*0.12,3,8)
     and self:Jump(route.humanoid) then route.jumpAttempted[route.index]=true end
-  route.humanoid:MoveTo(point)
+  combat:IssueMove(point,"field path waypoint")
   combat.motionUntil=os.clock()+0.2
   combat:SetIntent("Recovering walking route",point,options)
   return true
@@ -52420,7 +52447,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
                 local mobs = options.rbc and combat:Mobs(currentField, root.Position) or {}
                 if combat:Safe(ahead, root.Position, currentField, mobs, nil, options) then goal = ahead end
             end
-            humanoid:MoveTo(goal)
+            combat:IssueMove(goal,"token collection")
             return true
         end
 
@@ -52795,7 +52822,7 @@ local qolIcons = {
         self.motionUntil = now + 0.2
         nextMoveTime = nil
         self:SetIntent("Low-health retreat", best, options)
-        humanoid:MoveTo(best)
+        self:IssueMove(best,"low-health retreat")
         return true
     end
 
@@ -52925,7 +52952,9 @@ local qolIcons = {
             session.goal = goal
             self.motionUntil = now + 0.2
             self:SetIntent("Collecting bloom petal", goal, options)
-            humanoid:MoveTo(goal)
+            self:IssueMove(goal,"bloom petal")
+        else
+            self:IssueMove(goal,"bloom petal")
         end
         return true
     end
@@ -52939,6 +52968,23 @@ local qolIcons = {
 		end
 		if point and options and cfg.rbc.viewmovementtrail then self:FillRoute(options, point) end
 	end
+
+  function combat:IssueMove(point,source)
+   local humanoid=getHumanoid()
+   if not point or not humanoid or humanoid.Health<=0 then return false end
+   self.expectedMove={point=point,source=source or "movement",issuedAt=os.clock()}
+   humanoid:MoveTo(point)
+   return true
+  end
+
+  function combat:ReportStall(source)
+   local now=os.clock()
+   if now>=(self.watchdogLogAt or 0) then
+    self.watchdogLogAt=now+5
+    logger.warn("Movement watchdog rerouting",source or "active move")
+   end
+   if state.dev then state.dev:Record("Walk watchdog","No progress; rerouting "..tostring(source or "active move")) end
+  end
 
 	function combat:FillRoute(options, first)
 		if self.routeField ~= currentField then self.planned = nil; self.routeField = currentField end
@@ -53157,6 +53203,7 @@ local qolIcons = {
 		self.driving, self.target, self.lastGoal = nil, nil, nil
 		self.lastUpdate = nil
 		self.progressPosition, self.progressTime = nil, nil
+		self.expectedMove = nil
 		self.planned = nil
 		self:ClearVisuals()
 	end
@@ -53550,7 +53597,7 @@ local qolIcons = {
    if state.dev then state.dev:Record("Dodge","No walkable candidate; yielding to farming") end
    return false
   end
-  self:SetIntent("Dodging Mechsquito toxin",point,options);getHumanoid():MoveTo(point)
+  self:SetIntent("Dodging Mechsquito toxin",point,options);self:IssueMove(point,"toxin dodge")
   self.motionUntil=os.clock()+0.2
   return true
  end
@@ -53605,7 +53652,7 @@ local qolIcons = {
   point=self:MovingPoint(focusOptions,point,body.Position.Y-root.Y>5 and model or nil)
   if not point then return false end
   self.target=model;self:SetIntent("Focusing "..model.Name.." after pollen",point,options)
-  getHumanoid():MoveTo(point);self.motionUntil=os.clock()+0.2
+   self:IssueMove(point,"round mech focus");self.motionUntil=os.clock()+0.2
   return true
  end
  function combat:KeepMoving(force)
@@ -53636,7 +53683,7 @@ local qolIcons = {
    end
    if point then
     nextMoveTime=nil;self:SetIntent("Recovering field movement",point,options)
-    humanoid:MoveTo(point)
+     self:IssueMove(point,"keep moving")
     if state.dev then state.dev:Record("Recovery","New walkable destination issued") end
    end
  end
@@ -53646,6 +53693,17 @@ local qolIcons = {
 		local rootPart,humanoid=getRootPart(),getHumanoid()
 		if not rootPart or not humanoid or humanoid.Health<=0 or humanoid.Sit or humanoid.PlatformStand then return false end
 		local root,now=rootPart.Position,os.clock()
+  local expected=self.expectedMove
+  local desired=expected and expected.point
+  local desiredDistance=desired and self:Flat(desired-root).Magnitude or 0
+  local expectedMove=expected and desiredDistance>5 and self.farmingTick and now-self.farmingTick<=1.25
+   and currentField and getFieldAt(desired)==currentField
+  if not expectedMove then
+   self.expectedMove=nil
+   self.progressField,self.progressPosition,self.progressTime=currentField,root,now
+   self.recoveryCount=0
+   return false
+  end
 		if self.progressField~=currentField or not self.progressPosition or self:Flat(root-self.progressPosition).Magnitude>1.5 then
 			self.progressField,self.progressPosition,self.progressTime=currentField,root,now
 			self.recoveryCount=0
@@ -53653,16 +53711,16 @@ local qolIcons = {
 		end
 		if now-(self.progressTime or now)<0.75 or humanoid.FloorMaterial==Enum.Material.Air then return false end
 		self.progressTime=now;self.recoveryCount=(self.recoveryCount or 0)+1
+		self:ReportStall(expected.source)
 		nextMoveTime=nil
 		self.lastUpdate,self.driving,self.lastGoal=nil,nil,nil
-		local desired=humanoid.WalkToPoint
 		local point=self:MovingPoint(options,desired)
 		if state.walking and self.recoveryCount>=2 then
 			local goal=desired and self:Flat(desired-root).Magnitude>5 and getFieldAt(desired)==currentField and desired or point
 			if goal then state.walking:RequestFieldPath(goal,options,self) end
 		end
 		if point then
-			humanoid:MoveTo(point);self.motionUntil=now+0.2
+   self:IssueMove(point,"movement recovery");self.motionUntil=now+0.2
 			self:SetIntent("Recovering farm movement",point,options)
 			return true
 		end
@@ -53843,7 +53901,7 @@ local qolIcons = {
 				or not self.lastMove or self.lastStep - self.lastMove >= 0.1 then
 				self:SetIntent(target and "Star Saw target" or "Dodge", destination)
 				self.planned = nil
-				humanoid:MoveTo(destination)
+  self:IssueMove(destination,target and "star saw target" or "combat dodge")
 				self.lastGoal, self.lastMove = destination, self.lastStep
 			end
 			self:DrawPath(root.Position, destination)
@@ -54028,7 +54086,7 @@ do
 		end
 		if self:Safe(goal, options) then
 			state.rbcCombat:SetIntent(goal == center and "Smiley" or "Smiley preparation", goal, options)
-			getHumanoid():MoveTo(goal)
+   state.rbcCombat:IssueMove(goal,"smiley collection")
 			if options.rbc then state.rbcCombat:DrawPath(getRootPart().Position, goal) end
 			return true
 		end
@@ -54085,7 +54143,7 @@ end
                 local eventDistance=distanceTo(target,true)
                 if eventDistance>eventRange*1.5 then
                     if os.clock()-(activeAnomaly.lastMoveIssued or 0)>0.45 then
-                        getHumanoid():MoveTo(target);activeAnomaly.lastMoveIssued=os.clock()
+                         state.rbcCombat:IssueMove(target,"anomaly approach");activeAnomaly.lastMoveIssued=os.clock()
                     end
                     nextMoveTime=nil
                     return
@@ -54123,7 +54181,7 @@ end
 						local travelTime = distance / getHumanoid().WalkSpeed
 						nextMoveTime = os.clock() + math.max(0, math.min(1, travelTime) - 0.15)
 						state.rbcCombat.intent, state.rbcCombat.intentTime = "Farming flowers", os.clock()
-						getHumanoid():MoveTo(target)
+      state.rbcCombat:IssueMove(target,"field farming")
 						if options.rbc then state.rbcCombat:DrawPath(getRootPart().Position, target) end
 					else
 						nextMoveTime = nil;state.rbcCombat:KeepMoving(true)

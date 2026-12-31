@@ -7747,7 +7747,7 @@ do
    if not route then return false end
   end
   local issued,goal,index=-math.huge,nil,1
-  local jumps,replans=0,0
+  local replans=0
   local function valid()
    return self.active==session and self.generation==session.generation and not state.stop and not state.routeWalking and self:Alive(root,humanoid)
   end
@@ -7775,12 +7775,8 @@ do
    if changed or now-issued>=0.4 then
     humanoid:MoveTo(nextGoal);goal=nextGoal;issued=now
    end
-   if (root.Position-progress).Magnitude>0.5 then progress,progressAt=root.Position,now;jumps=0 end
+   if (root.Position-progress).Magnitude>0.5 then progress,progressAt=root.Position,now end
    local stalled=math.max(now-progressAt,now-goalProgressAt)
-   if stalled>=0.65 and jumps==0 then
-    self:Jump(humanoid);humanoid:MoveTo(nextGoal);issued=now;jumps=1
-    if state.dev then state.dev:Record("Walk recovery","Jumping over a blocked step") end
-   end
    if stalled>=1.25 and replans<2 then
     replans+=1
     local planned=self:Plan(root.Position,target)
@@ -53617,7 +53613,6 @@ local qolIcons = {
 		self.progressTime=now;self.recoveryCount=(self.recoveryCount or 0)+1
 		nextMoveTime=nil
 		self.lastUpdate,self.driving,self.lastGoal=nil,nil,nil
-		if state.walking then state.walking:Jump(humanoid) end
 		local desired=humanoid.WalkToPoint
 		local point=self:MovingPoint(options,desired)
 		if state.walking and self.recoveryCount>=2 then
@@ -53626,7 +53621,7 @@ local qolIcons = {
 		end
 		if point then
 			humanoid:MoveTo(point);self.motionUntil=now+0.2
-			self:SetIntent("Jumping past a farming obstacle",point,options)
+			self:SetIntent("Recovering farm movement",point,options)
 			return true
 		end
 		return false
@@ -54176,7 +54171,6 @@ do
   elseif distance<self.bestDistance-0.4 then self.bestDistance,self.goalAt=distance,now end
   if self:Flat(root.Position-self.progress).Magnitude>0.5 then self.progress,self.movedAt=root.Position,now end
   local stalled=math.max(now-self.movedAt,now-self.goalAt)
-  if stalled>=0.65 and now>=(self.jumpAt or 0) then walking:Jump(humanoid);self.jumpAt=now+1 end
   if stalled>=1.25 and now>=self.nextRecovery then
    self.nextRecovery=now+2.5
    local generation=walking.fieldGeneration

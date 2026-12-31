@@ -222,6 +222,7 @@ local cfg = {
 		guidingfieldblacklist = false,
 		smileytime = 4,
 		gooundersmiley = false,
+		farmgoo = false,
 		betterlineups = false,
 		lineupbuffs = "Both",
 		farmcombococonuts = true,
@@ -1613,7 +1614,7 @@ configStore.customKeys={
  autoquest={"priorities"},
  dev={"showpanel"},
  vars={"antislide"},
-	autofarm={"betterlineups","gooundersmiley","lineupbuffs","catchlobs"},
+	autofarm={"betterlineups","gooundersmiley","farmgoo","lineupbuffs","catchlobs"},
 	toys={"autoanomalies","anomalyactivate","anomalysunflower","anomalybamboo","anomalyrose","anomalycooldownuntil","anomalyswitchuntil"},
 	planters={"optimize"},
 	rbc={"autoglitter","avoidcrowds","betterrefreshflames","closecogmowers","closecogturrets","closeenemies","closeroundsonly","cloudminround","cloudreserve","cloudstalldelay","cloudvial","cloudvialmode","cloudvialrounds","combatdistance","enemyclearance","glitterfields","glitterhivecolor","glitterrounds","glitterstall","glittertrigger","goodcogupgrades","improveddodging","lowhealthretreat","outlinebrightness","outlinehue","outlineneon","outlinethickness","petalmargin","qolpuffalerts","qolpuffhighlight","qolrares","rainbowspeed","rainbowui","retreathealth","shorthops","smartlinks","linkthreshold","dodgetoxin","mechroundpriority","prioritybees","questpreferences","roundquests","smileydetour","starsawcogmowers","starsawcogturrets","stingerreserve","trackstarsaws","trailhue","uibrightness","uihue","uioutline","viewhitboxes","viewmovementtrail"},
@@ -69129,6 +69130,10 @@ end
 					v129(options)
 				end
 
+				if autofarm.farmgoo and not options.questfield then
+					options.gooquest = true
+				end
+
 				if not options.questfield and not (not cfg.beesmas.gummybeacon or not tracked.gummybeacon or not (not cfg.beesmas.gummybeacon3 or not cfg.beesmas.gummybeacon3[tracked.gummybeacon])) then
 					setField(tracked.gummybeacon)
 				end
@@ -70037,6 +70042,7 @@ do
 				farmFolder.AddSwitch("Catch Lobs", nil, "autofarm", "catchlobs", { Tooltip = "Walks onto the nearest object named Lobs in the active field. Starts off." })
 
 				farmFolder.AddSwitch("Farm Petals", nil, "autofarm", "farmpetals")
+				farmFolder.AddSwitch("Farm Goo", nil, "autofarm", "farmgoo", { Tooltip = "Use Gumdrops while normal field farming to generate Goo tokens. This option starts off." })
 				farmFolder.AddSwitch("Farm Bubbles", nil, "autofarm", "farmbubbles")
 				farmFolder.AddSwitch("Farm Coconuts", nil, "autofarm", "farmcoconuts")
 				farmFolder.AddSwitch("Farm Combo Coconuts", nil, "autofarm", "farmcombococonuts", { Tooltip = "Maximum Combo 0 = No Limit" })
@@ -70752,7 +70758,7 @@ which bees and get all 3 targets if
 				end
 
 				questSettingsFolder.AddSwitch("Farm Pollen", nil, "autoquest", "pollen")
-				questSettingsFolder.AddSwitch("Farm Goo", nil, "autoquest", "goo")
+				questSettingsFolder.AddSwitch("Farm Goo Quests", nil, "autoquest", "goo")
 				questSettingsFolder.AddSwitch("Farm Mobs", nil, "autoquest", "mobs")
 
 				controls["Farm Ants"] = questSettingsFolder.AddSwitch("Farm Ants", function(n)

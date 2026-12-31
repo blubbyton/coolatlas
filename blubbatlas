@@ -66795,18 +66795,19 @@ do
         if detected then color=detected.profile=="Red Hive" and "Red" or detected.profile=="White Hive" and "White" or "Blue" end
         if color=="Mixed" then color="Blue" end
         local endgameTool=color=="Red" and "Dark Scythe" or color=="White" and "Gummyballer" or "Tide Popper"
-        local mask = color == "Red" and "Fire Mask" or "Bubble Mask"
         local finalMask = color == "Red" and "Demon Mask" or "Diamond Mask"
         local stages = {
             {bees = 5, gear = {"Backpack", "Magnet", "Belt Pocket", "Basic Boots"}},
             {bees = 10, gear = {"Canister", "Vacuum", "Compressor", "Super-Scooper", "Helmet"}},
-			{bees = 15, gear = {"Port-O-Hive", "Electro-Magnet", "Honey Dipper", "Hiking Boots", "Belt Bag", "Basic Sprinkler"}},
+			{bees = 15, gear = {"Port-O-Hive", "Electro-Magnet", "Honey Dipper", "Hiking Boots", "Belt Bag", "Bubble Wand", "Basic Sprinkler"}},
+			{bees = 20, gear = {}},
             {bees = 25, gear = {"Beekeeper's Mask", "Beekeeper's Boots", "Mondo Belt Bag", "Silver Soakers", "Glider"}},
-            {bees = 30, gear = {"Porcelain Dipper", "Porcelain Port-O-Hive", "Elite Blue Guard", "Elite Red Guard", mask}},
+            {bees = 30, gear = {"Bubble Mask", "Porcelain Dipper", "Porcelain Port-O-Hive", "Elite Blue Guard", "Elite Red Guard"}},
             {bees = 35, gear = {"Honeycomb Belt", "Golden Gushers", "Petal Belt"}},
+            {bees = 35, gear = color == "Red" and {"Fire Mask"} or {}},
             {bees = 40, gear = {finalMask, "Diamond Drenchers", "Coconut Canister", "Coconut Clogs"}},
-            {bees = 45, gear = {"The Supreme Saturator", endgameTool, "Gummy Boots", "Coconut Belt"}},
-            {bees = 50, gear = {}},
+            {bees = 45, gear = {endgameTool, "The Supreme Saturator", "Gummy Boots", "HydroponicPlanter", "Heat-TreatedPlanter", "PetalPlanter"}},
+            {bees = 50, gear = {"Coconut Belt"}},
         }
         local steps, seen = {}, {}
         for _, stage in ipairs(stages) do
@@ -66829,8 +66830,8 @@ do
         end
         local accepted, message = self:Import({enabled = true, steps = steps})
         if not accepted then return false, message end
-        self:Status("Detected " .. color .. " progression · " .. bees .. " bees · " .. #steps .. " remaining steps")
-        return true, "Detected " .. #steps .. " editable steps for your " .. string.lower(color) .. " hive. Tickets are off."
+        self:Status("Guide route · " .. color .. " · " .. bees .. " bees · " .. #steps .. " remaining steps")
+        return true, "Detected " .. #steps .. " guide-based steps for your " .. string.lower(color) .. " hive. Tickets are off; amulet settings were not changed."
     end
 
     function builder:Route(progression)
@@ -67281,6 +67282,26 @@ do
    for _,item in ipairs(names) do if item:lower():gsub("[^%w]","")==key then return item end end
   end
  end
+  function planner:GuideBeltReady(data,snapshot)
+   local builder=state.routeBuilder
+   local required={"HydroponicPlanter","Heat-TreatedPlanter","PetalPlanter",self:EndgameTool(snapshot)}
+   for _,name in ipairs(required) do
+    local item=self:ResolveItem(name)
+    if item and not builder:Complete({Kind="Gear",Item=item},data,snapshot.bees) then return false end
+   end
+   return true
+  end
+  function planner:GuideNote(snapshot,data)
+   if snapshot.bees>=40 and not snapshot.ssa then
+    if snapshot.gifted<40 then return "Guide priority: build toward 40 gifted bee types for SSA; amulet settings remain user-controlled." end
+    return "Guide priority: SSA milestone reached; amulet settings remain user-controlled."
+   end
+   if snapshot.bees>=45 then
+    return "Guide priority: mythic hive goals, then hive slots, then levels; Coconut Belt waits for the endgame tool and three late planters."
+   end
+   if snapshot.bees>=30 then return "Guide priority: Bubble Mask and Elite Guards before the late gear route." end
+   if snapshot.bees>=15 then return "Guide priority: keep Bubble Wand on the route; Golden Rake is skipped." end
+  end
  function planner:Plan(data)
   local snapshot=self:Snapshot(data);self.snapshot=snapshot
   local builder=state.routeBuilder
@@ -67291,14 +67312,13 @@ do
   local stages={
    {0,{"Basic Boots","Backpack","Magnet"}},
    {10,{"Honey Dipper","Port-O-Hive","Hiking Boots","Belt Bag"}},
-   {15,{"Basic Sprinkler"}},
+    {15,{"Bubble Wand","Basic Sprinkler"}},
 	   {25,{"Beekeeper's Mask","Beekeeper's Boots","Mondo Belt Bag","Porcelain Dipper","Porcelain Port-O-Hive","Silver Soakers","Glider"}},
    {30,{"Bubble Mask","Honeycomb Belt","Golden Gushers"}},
    {35,{"Petal Belt",mask,"Diamond Drenchers"}},
    {40,{"Coconut Canister","Coconut Clogs"}},
-   {45,{"The Supreme Saturator"}},
-   {35,{tool}},
-   {50,{"Hydroponic Planter","Petal Planter","Coconut Belt"}},
+    {45,{tool,"The Supreme Saturator","HydroponicPlanter","Heat-TreatedPlanter","PetalPlanter"}},
+    {50,{"Coconut Belt"}},
   }
   local candidates,seen={},{ }
   for _,stage in ipairs(stages) do
@@ -67307,7 +67327,8 @@ do
      local item=self:ResolveItem(displayName)
      local step={Kind="Gear",Item=item,Craft=cfg.progression.adaptivecraft,Tickets=cfg.progression.adaptivetickets}
      local package=item and builder:Package(item)
-     if item and not self.excluded[item] and package and not seen[item] and not builder:Complete(step,data,snapshot.bees) then
+      local guideReady=item~="Coconut Belt" or self:GuideBeltReady(data,snapshot)
+      if item and guideReady and not self.excluded[item] and package and not seen[item] and not builder:Complete(step,data,snapshot.bees) then
       seen[item]=true
       local price,materials=self:Quote(package,data)
       local affordable=gameApi:CanBuy(data,nil,package)
@@ -67342,7 +67363,9 @@ do
   local goal=self.active and (self.active.step.Item or ("Reach "..self.active.step.Count.." bees")) or "Gear route complete; continue hive goals"
   self.status=snapshot.profile.." · "..snapshot.stage.." · "..snapshot.bees.." bees · avg level "..string.format("%.1f",snapshot.average).." · gifted types "..snapshot.gifted.."\nNext: "..goal
   if self.active then self.status..=" — "..self.active.reason end
-  self.status..="\nEndgame tool: "..tool..(builder:Complete({Kind="Gear",Item=tool},data,snapshot.bees) and " (owned)" or " (purchase requirements still apply)")
+   self.status..="\nEndgame tool: "..tool..(builder:Complete({Kind="Gear",Item=tool},data,snapshot.bees) and " (owned)" or " (purchase requirements still apply)")
+   local guideNote=self:GuideNote(snapshot,data)
+   if guideNote then self.status..="\n"..guideNote end
   if not snapshot.ready and snapshot.profile~="Blue Hive" then self.status..="\nBuild income and levels before the final "..snapshot.profile.." transition." end
   if snapshot.profile=="Guiding Alt" then self.status..="\nGuiding Star requires its amulet passive; reserved fields are avoided for normal farming and materials." end
   return self.active
@@ -71522,6 +71545,7 @@ do
     controls.routeBuilderFolder=folder
     controls["Auto Progression"] = folder.AddSwitch("Auto Progression", nil, "toys", "prog")
     folder.AddLabel("Progression settings and routes are remembered per Roblox account, independently of configs.")
+    folder.AddLabel("Guide route: keep Bubble Wand early; prioritize Bubble Mask and Elite Guards by 30 bees; work toward 40 gifted types for SSA. Coconut Belt waits for your endgame tool and three late planters. Amulet switches stay unchanged.")
     folder.AddButton("Auto-detect route", function()
         local accepted, message = builder:DetectRoute()
         if accepted then

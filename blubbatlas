@@ -54970,7 +54970,7 @@ end
 			logger.log("Harvesting", planterData.name, "in", planterData.field)
 			setField(planterData.field)
 			goToField()
-			walkTo(planterData.position, true, 5)
+			walkTo(planterData.position, true, 3)
 			local planterTypes, actorID = secureCall(require(ReplicatedStorage.PlanterTypes).GetTypes)
 
 			for _, localPlanter in pairs(debug.getupvalue(gameApi.LocalPlanters, 1)) do
@@ -54989,14 +54989,31 @@ end
 
 			for i = 1, 2 do
 				if findPlanter(planterData.name) then
-					if distanceTo(planterData.position,true)>8 then
-						walkTo(planterData.position,true,6)
+					if distanceTo(planterData.position,true)>4 then
+						walkTo(planterData.position,true,3)
 					end
-					if distanceTo(planterData.position,true)>8 then
+					if distanceTo(planterData.position,true)>4 then
 						logger.warn("Planter is still out of collect range",planterData.name)
 						error("return",0)
 					end
-					-- The planter collect event is the harvest action; no prompt key is required.
+					local activateButton=gameGui.ActivateButton
+					local promptDeadline=os.clock()+8
+					local promptVisible=false
+					while os.clock()<promptDeadline do
+						if activateButton.Position.Y.Offset>=0 then
+							local promptText=activateButton.TextBox.Text
+							if promptText and string.find(string.lower(promptText),"harvest",1,true) then
+								promptVisible=true
+								break
+							end
+						end
+						RunService.Heartbeat:Wait()
+					end
+					if not promptVisible then
+						logger.warn("Waiting for planter Harvest prompt failed",planterData.name)
+						error("return",0)
+					end
+					-- The planter collect event is the harvest action once its prompt is in range.
 					gameApi:Event("PlanterModelCollect", actorID)
 					local now = os.clock()
 

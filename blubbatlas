@@ -8045,26 +8045,43 @@ do
 		end
 	end
 
-  local travelLock={owner=nil,depth=0,warningAt=0}
+  local travelLock={owner=nil,depth=0,warningAt=0,label=nil,since=0}
+  local function releaseDeadTravelOwner()
+   local owner=travelLock.owner
+   if type(owner)~="thread" or coroutine.status(owner)~="dead" then return false end
+   local staleLabel=travelLock.label or "travel"
+   travelLock.owner=nil;travelLock.depth=0;travelLock.label=nil;travelLock.since=0
+   if state.walking then
+    state.walking.generation=(state.walking.generation or 0)+1
+    state.walking.active=nil
+    state.walking:ClearField()
+   end
+   state.stopface=nil
+   logger.warn("Recovered abandoned movement lock",staleLabel)
+   return true
+  end
   local function runTravelExclusive(label,callback)
    local owner=coroutine.running() or "main"
-   local deadline=os.clock()+20
+   local deadline=os.clock()+90
    while travelLock.owner and travelLock.owner~=owner and not state.stop and os.clock()<deadline do
+    if releaseDeadTravelOwner() then break end
     RunService.Heartbeat:Wait()
    end
    if state.stop then error("return",0) end
    if travelLock.owner and travelLock.owner~=owner then
     if os.clock()>=travelLock.warningAt then
      travelLock.warningAt=os.clock()+5
-     logger.warn("Travel request skipped; another action still owns movement",label or "destination")
+     local heldFor=math.floor(os.clock()-(travelLock.since or os.clock()))
+     logger.warn("Travel request timed out waiting for "..tostring(travelLock.label or "another action").." ("..heldFor.."s)",label or "destination")
     end
     error("return",0)
    end
    travelLock.owner=owner
    travelLock.depth+=1
+   if travelLock.depth==1 then travelLock.label=label or "destination";travelLock.since=os.clock() end
    local ok,result=pcall(callback)
    travelLock.depth-=1
-   if travelLock.depth<=0 then travelLock.owner=nil;travelLock.depth=0 end
+   if travelLock.depth<=0 then travelLock.owner=nil;travelLock.depth=0;travelLock.label=nil;travelLock.since=0 end
    if not ok then error(result,0) end
    return result
   end
